@@ -92,7 +92,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | `/about` | About Yaddii |
 | `/terms` | Terms of use |
 | `/privacy` | Privacy policy |
-| `/admin/dashboard` | Ad approval + super-admin role management |
+| `/admin/dashboard` | Ad approval, moderation notes, super-admin renew (no seller charge), user roles |
 
 ---
 

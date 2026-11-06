@@ -37,6 +37,15 @@ export const adminAr: AdminContent = {
   moderationSent: "تم حفظ الملاحظة. سيراها البائع في «إعلاناتي».",
   moderationLastSent: "آخر إرسال {date}",
   expandToReview: "وسّع الصف لمراجعة الإعلان كاملاً ثم الموافقة",
+  superRenewHelp:
+    "تمديد ظهور هذا الإعلان للجمهور دون خصم من محفظة البائع (للمدير الأعلى فقط).",
+  superRenewFixed: "تجديد {days} يوماً (مجاناً للبائع)",
+  superRenewAuction: "تمديد نافذة المزاد النشط",
+  superRenewConfirm:
+    "تمديد هذا الإعلان {days} يوماً إضافية للبائع دون خصم من محفظته؟",
+  superRenewAuctionHint:
+    "مزاد نشط: يُمدَّد العد التنازلي بمدة المزاد المجدولة مرة أخرى (١٢–٧٢ ساعة).",
+  superRenewDone: "تم التمديد. ينتهي في: {date}.",
   colUserId: "معرّف المستخدم",
   colEmail: "البريد الإلكتروني",
   colName: "الاسم",

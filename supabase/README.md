@@ -32,6 +32,7 @@ In **Supabase Dashboard → SQL Editor**, run in order:
 9. [`top-up.sql`](./top-up.sql) — Paymob wallet top-up + `apply_top_up` RPC
 10. [`schema-alignment.sql`](./schema-alignment.sql) — fix live drift (orphan ads, legacy columns, NOT NULL, duplicate RLS)
 11. [`admin-users.sql`](./admin-users.sql) — admin user list with emails (`admin_list_users` RPC)
+12. [`super-renew-ad.sql`](./super-renew-ad.sql) — super admin renew any listing without charging seller (`super_renew_ad` RPC)
 
 If tables already exist, compare columns and add missing ones manually instead of re-running `create table`.
 

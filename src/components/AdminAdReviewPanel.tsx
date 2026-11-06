@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, Tag, Hourglass, Phone, Layers } from "lucide-react";
+import { MapPin, Tag, Hourglass, Phone, Layers, RefreshCw } from "lucide-react";
 import type { AdminContent } from "@/i18n/content/admin.en";
 import { localizedSubCategoryName, formatAttributeValue, getAttributeLabelForKey, localizedAttributeLabel } from "@/i18n/catalog";
 import { cleanAdAttributes } from "@/lib/utils";
 import type { Locale } from "@/i18n/types";
+import { AD_LIVE_DAYS } from "@/constants/adPricing";
+import { isAuctionListing, isAuctionLive, type AuctionAdFields } from "@/constants/auction";
+import { supabase } from "@/lib/supabase";
 
 export type AdminReviewAd = {
   id: string;
@@ -22,6 +25,8 @@ export type AdminReviewAd = {
   attributes?: Record<string, unknown>;
   listing_type?: string;
   auction_duration_hours?: number | null;
+  auction_status?: string | null;
+  auction_ends_at?: string | null;
   moderation_note?: string | null;
   moderation_note_at?: string | null;
 };
@@ -35,8 +40,13 @@ type Props = {
   makesMap: Record<number, string>;
   modelsMap: Record<number, string>;
   showPendingActions: boolean;
+  viewerRole?: "admin" | "super" | string;
   onUpdateStatus: (id: string, status: "active" | "banned") => void;
   onSaveModerationNote: (id: string, note: string) => Promise<boolean>;
+  onSuperRenew?: (
+    adId: string,
+    updates: { expires_at: string; auction_ends_at?: string },
+  ) => void;
 };
 
 export default function AdminAdReviewPanel({
@@ -48,11 +58,14 @@ export default function AdminAdReviewPanel({
   makesMap,
   modelsMap,
   showPendingActions,
+  viewerRole,
   onUpdateStatus,
   onSaveModerationNote,
+  onSuperRenew,
 }: Props) {
   const [noteDraft, setNoteDraft] = useState(ad.moderation_note ?? "");
   const [savingNote, setSavingNote] = useState(false);
+  const [superRenewing, setSuperRenewing] = useState(false);
 
   useEffect(() => {
     setNoteDraft(ad.moderation_note ?? "");
@@ -61,6 +74,43 @@ export default function AdminAdReviewPanel({
   const attrs = cleanAdAttributes(ad.attributes ?? {});
   const btn =
     "font-bold text-xs px-3 py-1.5 rounded-lg transition shadow-2xs disabled:opacity-50";
+
+  const isSuper = viewerRole === "super";
+  const auctionAd = ad as AuctionAdFields & { price: number };
+  const auctionLive = isAuctionListing(auctionAd) && isAuctionLive(auctionAd);
+
+  const handleSuperRenew = async () => {
+    if (!onSuperRenew) return;
+    const liveDaysMsg = c.superRenewConfirm.replaceAll("{days}", String(AD_LIVE_DAYS));
+    const msg = auctionLive ? `${liveDaysMsg}\n\n${c.superRenewAuctionHint}` : liveDaysMsg;
+    if (!window.confirm(msg)) return;
+    setSuperRenewing(true);
+    const { data, error } = await supabase.rpc("super_renew_ad", {
+      p_ad_id: ad.id,
+      p_live_days: AD_LIVE_DAYS,
+    });
+    setSuperRenewing(false);
+
+    if (error) {
+      alert(c.dbError.replace("{message}", error.message));
+      return;
+    }
+    const payload = data as { ok?: boolean; expires_at?: string; auction_ends_at?: string; error?: string };
+    if (!payload?.ok || !payload.expires_at) {
+      alert(c.dbError.replace("{message}", payload?.error || "super_renew_failed"));
+      return;
+    }
+    onSuperRenew(ad.id, {
+      expires_at: payload.expires_at,
+      ...(payload.auction_ends_at ? { auction_ends_at: payload.auction_ends_at } : {}),
+    });
+    alert(
+      c.superRenewDone.replace(
+        "{date}",
+        new Date(payload.expires_at).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB"),
+      ),
+    );
+  };
 
   const handleSendNote = async () => {
     const trimmed = noteDraft.trim();
@@ -176,6 +226,21 @@ export default function AdminAdReviewPanel({
           )}
         </div>
       </div>
+
+      {isSuper && ad.status === "active" && onSuperRenew && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <p className="text-sm text-amber-950 font-medium leading-snug">{c.superRenewHelp}</p>
+          <button
+            type="button"
+            disabled={superRenewing}
+            onClick={() => void handleSuperRenew()}
+            className={`shrink-0 inline-flex items-center justify-center gap-2 ${btn} bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50`}
+          >
+            <RefreshCw size={14} className={superRenewing ? "animate-spin" : ""} />
+            {auctionLive ? c.superRenewAuction : c.superRenewFixed.replace("{days}", String(AD_LIVE_DAYS))}
+          </button>
+        </div>
+      )}
 
       {ad.status === "pending" && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 space-y-3">

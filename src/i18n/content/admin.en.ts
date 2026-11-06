@@ -35,6 +35,15 @@ export const adminEn = {
   moderationSent: "Note saved. The seller will see it on My Ads.",
   moderationLastSent: "Last sent {date}",
   expandToReview: "Expand row to review full listing and approve",
+  superRenewHelp:
+    "Extend this listing’s public visibility without charging the seller’s wallet (super admin only).",
+  superRenewFixed: "Renew {days} days (free for seller)",
+  superRenewAuction: "Extend live auction window",
+  superRenewConfirm:
+    "Extend this listing by {days} more days for the seller at no charge? This does not debit their wallet.",
+  superRenewAuctionHint:
+    "Live auction: extends the countdown by one more scheduled auction duration (12–72h).",
+  superRenewDone: "Listing extended. New end: {date}.",
   colUserId: "User Identifier (UUID)",
   colEmail: "Email",
   colName: "Name",

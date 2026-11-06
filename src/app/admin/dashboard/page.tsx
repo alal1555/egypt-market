@@ -286,6 +286,23 @@ export default function AdminDashboard() {
     return true;
   };
 
+  const handleSuperRenewAd = (
+    adId: string,
+    updates: { expires_at: string; auction_ends_at?: string },
+  ) => {
+    setAds((prev) =>
+      prev.map((ad) =>
+        ad.id === adId
+          ? {
+              ...ad,
+              expires_at: updates.expires_at,
+              ...(updates.auction_ends_at ? { auction_ends_at: updates.auction_ends_at } : {}),
+            }
+          : ad,
+      ),
+    );
+  };
+
   const handleUpdateUserRole = async (userId: string, newRole: "admin" | "user" | "super") => {
     if (currentRole !== "super") {
       alert(c.accessDenied);
@@ -472,8 +489,10 @@ export default function AdminDashboard() {
                               makesMap={makesMap}
                               modelsMap={modelsMap}
                               showPendingActions
+                              viewerRole={currentRole ?? undefined}
                               onUpdateStatus={handleUpdateStatus}
                               onSaveModerationNote={handleSaveModerationNote}
+                              onSuperRenew={currentRole === "super" ? handleSuperRenewAd : undefined}
                             />
                           </div>
                         )}
@@ -540,8 +559,10 @@ export default function AdminDashboard() {
                                   makesMap={makesMap}
                                   modelsMap={modelsMap}
                                   showPendingActions
+                                  viewerRole={currentRole ?? undefined}
                                   onUpdateStatus={handleUpdateStatus}
                                   onSaveModerationNote={handleSaveModerationNote}
+                                  onSuperRenew={currentRole === "super" ? handleSuperRenewAd : undefined}
                                 />
                               </td>
                             </tr>
