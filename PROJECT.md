@@ -5,7 +5,7 @@ Classifieds marketplace for Egypt — buy/sell vehicles, properties, pets, elect
 - **Repo:** https://github.com/alal1555/egypt-market
 - **Owner:** Aly (`alal1555`)
 - **Primary color:** `#FF6321`
-- **Last updated:** Aug 8, 2026
+- **Last updated:** Nov 7, 2026
 
 ---
 
@@ -92,6 +92,8 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | `/about` | About Yaddii |
 | `/terms` | Terms of use |
 | `/privacy` | Privacy policy |
+| `/robots.txt` | Crawler rules + sitemap URL (uses `NEXT_PUBLIC_SITE_URL` / `share-ad` default) |
+| `/sitemap.xml` | Static URL list for SEO |
 | `/admin/dashboard` | Ad approval, moderation notes, super-admin renew (no seller charge), user roles |
 
 ---

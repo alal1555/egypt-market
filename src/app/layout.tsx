@@ -6,6 +6,7 @@ import BottomNav from "@/components/BottomNav";
 import Footer from "@/components/Footer";
 import Providers from "@/components/Providers";
 import { LOCALE_STORAGE_KEY } from "@/i18n/types";
+import { getSiteOrigin } from "@/lib/share-ad";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,9 +24,51 @@ const almarai = Almarai({
   weight: ["400", "700", "800"],
 });
 
+const siteUrl = getSiteOrigin();
+
 export const metadata: Metadata = {
-  title: "Yaddii Marketplace",
-  description: "Buy and sell cars, phones, and services in Egypt",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "Yaddii — Cars, homes & more for sale & rent in Egypt",
+    template: "%s | Yaddii",
+  },
+  description:
+    "Yaddii is Egypt’s marketplace: browse cars for sale, apartments and houses for sale or rent, phones, electronics, and more. Post free classified ads.",
+  keywords: [
+    "Yaddii",
+    "Yaddii Egypt",
+    "classifieds Egypt",
+    "cars for sale Egypt",
+    "used cars Egypt",
+    "apartment for sale Cairo",
+    "flat for rent Egypt",
+    "house for sale Egypt",
+    "property for rent Egypt",
+    "buy sell Egypt",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_EG",
+    alternateLocale: ["ar_EG"],
+    url: siteUrl,
+    siteName: "Yaddii",
+    title: "Yaddii — Classifieds in Egypt (cars, property & more)",
+    description:
+      "Find cars, flats, houses, rentals, and more on Yaddii. Post your listing and reach buyers across Egypt.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Yaddii — Egypt classifieds marketplace",
+    description:
+      "Cars, homes, electronics & more for sale or rent. Browse listings on Yaddii.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 export const viewport: Viewport = {
   themeColor: '#ffffff',
