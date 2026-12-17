@@ -6,6 +6,8 @@ import { supabase } from "@/lib/supabase";
 import { X, Upload } from "lucide-react";
 import DynamicAttributes from "@/components/DynamicAttributes";
 import { cleanAdAttributes } from "@/lib/utils";
+import { notifyAdminPendingAd } from "@/lib/notify-pending-ad";
+import { readStoredAccessToken } from "@/lib/auth-client";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 interface EditAdProps {
@@ -109,6 +111,13 @@ export default function EditAdPage({ params }: EditAdProps) {
         .eq("user_id", userId);
 
       if (error) throw error;
+
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const accessToken = session?.access_token ?? readStoredAccessToken();
+      if (accessToken) notifyAdminPendingAd(accessToken, id);
+
       alert(
         adStatus === "active" ? t("editAd.savedActive") : t("editAd.savedPending"),
       );

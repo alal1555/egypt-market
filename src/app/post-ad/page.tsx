@@ -25,6 +25,7 @@ import {
   restDeleteAd,
   restUploadAdImage,
 } from "@/lib/post-ad-api";
+import { notifyAdminPendingAd } from "@/lib/notify-pending-ad";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { localizedMainCategoryName, localizedSubCategoryName } from "@/i18n/catalog";
 import {
@@ -219,6 +220,8 @@ export default function PostAdPage() {
         await restDeleteAd(accessToken, ad.id);
         throw new Error(formatWalletErrorLocalized(consumed.error, t));
       }
+
+      notifyAdminPendingAd(accessToken, ad.id);
 
       setUploading(false);
       notifyPendingAdsChanged();

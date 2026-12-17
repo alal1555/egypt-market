@@ -247,9 +247,10 @@ Super admins can promote others to `admin` from `/admin/dashboard`.
 2. **Senders** → add sender `noreply@yaddii.com` (name **Yaddii**), verify if prompted.
 3. **Settings → SMTP & API → SMTP** → copy **Login** (`…@smtp-brevo.com`) → **Generate SMTP key** (password for Supabase; not the REST API key).
 4. Supabase → **Authentication → SMTP** (or Project Settings → Auth → SMTP): enable custom SMTP — host `smtp-relay.brevo.com`, port **587** (or **465** + TLS), user = Brevo SMTP login, password = SMTP key, sender `noreply@yaddii.com`, name **Yaddii**.
-5. **Authentication → Email templates** — subjects/bodies for confirm + reset; keep `{{ .ConfirmationURL }}`.
-6. **Authentication → Rate limits** — raise email sends (e.g. **300/hour** cap is fine; Brevo free plan limits **300/day** total).
-7. **URL configuration:** Site URL `https://yaddii.com`; redirects include `https://yaddii.com/auth/callback?type=email`.
+5. **Admin pending-ad emails (Next.js):** Brevo → **SMTP & API → API keys** → create a **v3 API key**. Set on the app host (Netlify / `.env.local`): `BREVO_API_KEY`, `ADMIN_NOTIFY_EMAIL=alal1555@hotmail.com`, optional `BREVO_SENDER_EMAIL=noreply@yaddii.com`. Uses `/api/admin/notify-pending-ad` after post/edit.
+6. **Authentication → Email templates** — subjects/bodies for confirm + reset; keep `{{ .ConfirmationURL }}`.
+7. **Authentication → Rate limits** — raise email sends (e.g. **300/hour** cap is fine; Brevo free plan limits **300/day** total).
+8. **URL configuration:** Site URL `https://yaddii.com`; redirects include `https://yaddii.com/auth/callback?type=email`.
 
 **Auctions:** live while `auction_ends_at` is in the future. After close, `close_expired_auctions()` sets `expires_at` to **7 days** (sold) or **14 days** (`no_sale`) for public visibility on home/search.
 

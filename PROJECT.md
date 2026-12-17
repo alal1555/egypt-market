@@ -160,6 +160,7 @@ No email verification gate. No OAuth.
 - **Ads tab:** Approve / reject / ban / restore pending listings
 - **Users tab (super only):** Promote/demote roles
 - **Re-approval:** Editing an active ad sets `status: "pending"`
+- **Email on pending:** After post/edit → `POST /api/admin/notify-pending-ad` (Brevo) → `ADMIN_NOTIFY_EMAIL` (default `alal1555@hotmail.com`). Needs `BREVO_API_KEY`.
 
 ---
 
