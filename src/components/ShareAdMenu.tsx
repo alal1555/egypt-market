@@ -10,7 +10,7 @@ import {
   localizedAttributeLabel,
   localizedSubCategoryName,
 } from "@/i18n/catalog";
-import { cleanAdAttributes } from "@/lib/utils";
+import { cleanAdAttributes, displayAdAttributes } from "@/lib/utils";
 import { isAuctionListing } from "@/constants/auction";
 import ShareAdFlyer from "@/components/ShareAdFlyer";
 import {
@@ -68,7 +68,7 @@ export default function ShareAdMenu({
   const flyerRef = useRef<HTMLDivElement>(null);
 
   const specs = useMemo((): ShareAdSpec[] => {
-    const attrs = cleanAdAttributes(ad.attributes);
+    const attrs = displayAdAttributes(cleanAdAttributes(ad.attributes));
     return Object.entries(attrs)
       .slice(0, 6)
       .map(([key, value]) => {

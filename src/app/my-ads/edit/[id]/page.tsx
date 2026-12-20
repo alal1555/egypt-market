@@ -3,7 +3,6 @@
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { X, Upload } from "lucide-react";
 import DynamicAttributes from "@/components/DynamicAttributes";
 import { cleanAdAttributes } from "@/lib/utils";
 import { notifyAdminPendingAd } from "@/lib/notify-pending-ad";
@@ -12,6 +11,10 @@ import { fetchSellerPhone } from "@/lib/seller-phone";
 import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
 import MyAdModerationNote from "@/components/MyAdModerationNote";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import PhotoPicker, { photoFromUrl, type PhotoItem } from "@/components/PhotoPicker";
+import LocationFields from "@/components/LocationFields";
+import { formatListingLocation } from "@/lib/egypt-locations";
+import { restUploadAdImage } from "@/lib/post-ad-api";
 
 interface EditAdProps {
   params: Promise<{ id: string }>;
@@ -32,8 +35,19 @@ export default function EditAdPage({ params }: EditAdProps) {
     seller_phone: "",
   });
 
-  const [existingImages, setExistingImages] = useState<string[]>([]);
-  const [newImageFiles, setNewImageFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [governorate, setGovernorate] = useState("");
+  const [city, setCity] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [original, setOriginal] = useState<{
+    title: string;
+    price: string;
+    location: string;
+    description: string;
+    seller_phone: string;
+    attributes: string;
+    images: string;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [makes, setMakes] = useState<{ id: number; name: string }[]>([]);
@@ -70,6 +84,7 @@ export default function EditAdPage({ params }: EditAdProps) {
         return;
       }
 
+      const phone = (await fetchSellerPhone(id)) || "";
       setFormData({
         title: data.title,
         price: String(data.price),
@@ -77,9 +92,22 @@ export default function EditAdPage({ params }: EditAdProps) {
         description: data.description || "",
         category_slug: data.category_slug,
         attributes: data.attributes || {},
-        seller_phone: (await fetchSellerPhone(id)) || "",
+        seller_phone: phone,
       });
-      setExistingImages(data.images || []);
+      const attrs = (data.attributes || {}) as Record<string, string>;
+      setGovernorate(typeof attrs.governorate === "string" ? attrs.governorate : "");
+      setCity(typeof attrs.city === "string" ? attrs.city : "");
+      setNeighborhood(typeof attrs.neighborhood === "string" ? attrs.neighborhood : "");
+      setPhotos((data.images || []).map((url: string, index: number) => photoFromUrl(url, index)));
+      setOriginal({
+        title: data.title,
+        price: String(data.price),
+        location: data.location,
+        description: data.description || "",
+        seller_phone: phone,
+        attributes: JSON.stringify(cleanAdAttributes(data.attributes || {})),
+        images: JSON.stringify(data.images || []),
+      });
       setAdStatus(data.status);
       setModerationNote({
         id,
@@ -91,50 +119,67 @@ export default function EditAdPage({ params }: EditAdProps) {
     init();
   }, [id, router, t]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) setNewImageFiles([...newImageFiles, ...Array.from(e.target.files)]);
-  };
+  const nextLocation = governorate && city ? formatListingLocation(governorate, city, neighborhood) : formData.location;
+  const nextAttributes = cleanAdAttributes({ ...formData.attributes, governorate, city, neighborhood });
+  const minorEdit = Boolean(
+    original &&
+      adStatus === "active" &&
+      formData.title === original.title &&
+      nextLocation === original.location &&
+      formData.seller_phone === original.seller_phone &&
+      JSON.stringify(Object.entries(nextAttributes).sort()) === JSON.stringify(Object.entries(JSON.parse(original.attributes)).sort()) &&
+      JSON.stringify(photos.map((photo) => photo.url || "")) === original.images &&
+      photos.every((photo) => photo.url),
+  );
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId) return;
+    if (photos.length === 0) {
+      alert(t("postAd.uploadPhotos"));
+      return;
+    }
+    const confirmed = window.confirm(minorEdit ? t("editAd.confirmMinor") : t("editAd.confirmMajor"));
+    if (!confirmed) return;
     setUpdating(true);
 
     try {
-      const uploadedUrls: string[] = [];
-      for (const file of newImageFiles) {
-        const filePath = `ad-photos/${userId}/${Date.now()}-${file.name}`;
-        await supabase.storage.from("ad-images").upload(filePath, file);
-        const { data } = supabase.storage.from("ad-images").getPublicUrl(filePath);
-        uploadedUrls.push(data.publicUrl);
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const accessToken = session?.access_token ?? readStoredAccessToken();
+      if (!accessToken) throw new Error(t("postAd.mustLogin"));
+
+      const imageUrls: string[] = [];
+      for (let index = 0; index < photos.length; index++) {
+        const photo = photos[index];
+        if (photo.url) imageUrls.push(photo.url);
+        else if (photo.file) imageUrls.push(await restUploadAdImage(accessToken, userId, photo.file, index));
       }
 
+      const nextStatus = minorEdit ? "active" : "pending";
       const { error } = await supabase
         .from("ads")
         .update({
           title: formData.title,
           price: Number(formData.price),
-          location: formData.location,
+          location: nextLocation,
           description: formData.description,
-          attributes: cleanAdAttributes(formData.attributes),
+          attributes: nextAttributes,
           seller_phone: formData.seller_phone,
-          images: [...existingImages, ...uploadedUrls],
-          status: "pending",
+          images: imageUrls,
+          status: nextStatus,
         })
         .eq("id", id)
         .eq("user_id", userId);
 
       if (error) throw error;
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      const accessToken = session?.access_token ?? readStoredAccessToken();
-      if (accessToken) notifyAdminPendingAd(accessToken, id);
+      if (nextStatus === "pending" && accessToken) notifyAdminPendingAd(accessToken, id);
 
-      const message = adStatus === "active" ? t("editAd.savedActive") : t("editAd.savedPending");
+      const message = minorEdit ? t("editAd.savedMinor") : adStatus === "active" ? t("editAd.savedActive") : t("editAd.savedPending");
       setSavedMessage(message);
-      router.push(`/my-ads?updated=1`);
+      router.push(minorEdit ? "/my-ads" : "/my-ads?updated=1");
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("postAd.somethingWrong");
       alert(t("editAd.updateFailed") + message);
@@ -160,7 +205,7 @@ export default function EditAdPage({ params }: EditAdProps) {
       ) : null}
       {adStatus === "active" && (
         <p className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          {t("editAd.pendingWarning")}
+          {minorEdit ? t("editAd.minorWarning") : t("editAd.pendingWarning")}
         </p>
       )}
       <form onSubmit={handleUpdate} className="space-y-6">
@@ -186,17 +231,22 @@ export default function EditAdPage({ params }: EditAdProps) {
               required
             />
           </div>
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1">{t("editAd.locationLabel")}</label>
-            <input
-              className="w-full px-4 py-3 border rounded-xl"
-              value={formData.location}
-              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-              placeholder={t("editAd.locationPlaceholder")}
-              required
-            />
-          </div>
         </div>
+
+        {!governorate && formData.location ? (
+          <p className="text-sm text-gray-500">{t("editAd.locationLabel")}: {formData.location}</p>
+        ) : null}
+        <LocationFields
+          governorate={governorate}
+          city={city}
+          neighborhood={neighborhood}
+          required={!formData.location}
+          onChange={(next) => {
+            setGovernorate(next.governorate);
+            setCity(next.city);
+            setNeighborhood(next.neighborhood);
+          }}
+        />
 
         <div>
           <label className="block text-sm font-bold text-gray-700 mb-1">{t("editAd.descriptionLabel")}</label>
@@ -234,29 +284,7 @@ export default function EditAdPage({ params }: EditAdProps) {
 
         <div>
           <label className="block text-sm font-bold text-gray-700 mb-2">{t("editAd.images")}</label>
-          <div className="grid grid-cols-3 gap-4">
-            {existingImages.map((url, i) => (
-              <div key={`exist-${i}`} className="relative h-24 border rounded-xl overflow-hidden">
-                <img src={url} className="w-full h-full object-cover" alt="" />
-                <button
-                  type="button"
-                  onClick={() => setExistingImages(existingImages.filter((_, idx) => idx !== i))}
-                  className="absolute top-1 right-1 bg-red-500 text-white p-1 rounded-full"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            ))}
-            {newImageFiles.map((file, i) => (
-              <div key={`new-${i}`} className="h-24 border border-dashed rounded-xl flex items-center justify-center text-xs text-gray-500">
-                {t("editAd.newImage")}
-              </div>
-            ))}
-            <label className="flex flex-col items-center justify-center h-24 border-2 border-dashed rounded-xl cursor-pointer hover:bg-gray-50">
-              <Upload size={20} /> <span className="text-xs">{t("editAd.add")}</span>
-              <input type="file" multiple accept="image/*" onChange={handleFileChange} className="hidden" />
-            </label>
-          </div>
+          <PhotoPicker photos={photos} onChange={setPhotos} />
         </div>
 
         <button type="submit" disabled={updating} className="w-full bg-orange-600 text-white py-3 rounded-xl font-bold hover:bg-orange-700">

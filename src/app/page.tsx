@@ -99,7 +99,10 @@ function HomeContent() {
 
   return (
     <div className="mt-[60px] pt-6 md:mt-16 md:pt-5 w-full min-h-screen">
-      <CategoryBar onSelect={(main, sub) => router.push(`/search?main_cat=${main}&sub_cat=${sub}`)} />
+      <CategoryBar
+        onSelect={(main, sub) => router.push(`/search?main_cat=${main}&sub_cat=${sub}`)}
+        onSelectMain={(main) => router.push(`/search?main_cat=${main}`)}
+      />
 
       <section className="bg-white px-4 py-4 border-b border-gray-100 text-center">
         <h2 className="text-3xl font-black text-gray-900">

@@ -12,7 +12,7 @@ import AdCard from "@/components/AdCard";
 import AuctionPanel from "@/components/AuctionPanel";
 import ShareAdMenu from "@/components/ShareAdMenu";
 import SoldStampOverlay from "@/components/SoldStampOverlay";
-import { extractSpecs, cleanAdAttributes } from "@/lib/utils";
+import { extractSpecs, displayAdAttributes } from "@/lib/utils";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import {
   formatAttributeValue,
@@ -47,8 +47,12 @@ export default function ProductPage() {
 
       await restCloseExpiredAuctions();
 
+      const { data: sessionData } = await supabase.auth.getSession();
+      const sessionUserId = sessionData.session?.user?.id ?? null;
+      if (sessionUserId) setUserId(sessionUserId);
+
       const [adRes, makesRes, modelsRes] = await Promise.all([
-        supabase.from("ads").select(PUBLIC_AD_SELECT).eq("id", params.id).eq("status", "active").single(),
+        supabase.from("ads").select(PUBLIC_AD_SELECT).eq("id", params.id).eq("status", "active").maybeSingle(),
         supabase.from("makes").select("id, name"),
         supabase.from("models").select("id, name"),
       ]);
@@ -56,20 +60,29 @@ export default function ProductPage() {
       if (makesRes.data) setMakesMap(Object.fromEntries(makesRes.data.map((m) => [m.id, m.name])));
       if (modelsRes.data) setModelsMap(Object.fromEntries(modelsRes.data.map((m) => [m.id, m.name])));
 
-      if (adRes.data) {
-        setAd(adRes.data as AdWithAuction);
-        if (adRes.data.images && adRes.data.images.length > 0) setActiveImage(adRes.data.images[0]);
+      let listing = adRes.data as AdWithAuction | null;
+      if (!listing && sessionUserId) {
+        const ownRes = await supabase.from("ads").select(PUBLIC_AD_SELECT).eq("id", params.id).maybeSingle();
+        const own = ownRes.data as AdWithAuction | null;
+        if (own && own.user_id === sessionUserId && own.status === "pending") listing = own;
+      }
 
-        const { data: relatedData } = await supabase
-          .from("ads")
-          .select(PUBLIC_AD_SELECT)
-          .eq("category_slug", adRes.data.category_slug)
-          .eq("status", "active")
-          .is("marked_sold_at", null)
-          .not("id", "eq", adRes.data.id)
-          .limit(4);
+      if (listing) {
+        setAd(listing);
+        if (listing.images && listing.images.length > 0) setActiveImage(listing.images[0]);
 
-        setRelatedAds(relatedData || []);
+        if (listing.status === "active") {
+          const { data: relatedData } = await supabase
+            .from("ads")
+            .select(PUBLIC_AD_SELECT)
+            .eq("category_slug", listing.category_slug)
+            .eq("status", "active")
+            .is("marked_sold_at", null)
+            .not("id", "eq", listing.id)
+            .limit(4);
+
+          setRelatedAds(relatedData || []);
+        }
       }
       setLoading(false);
     };
@@ -78,11 +91,11 @@ export default function ProductPage() {
   }, [params.id]);
 
   useEffect(() => {
-    if (!ad?.id) return;
+    if (!ad?.id || ad.status !== "active") return;
     void recordAdView(ad.id).then((next) => {
       if (next != null) patchAd({ view_count: next });
     });
-  }, [ad?.id, patchAd]);
+  }, [ad?.id, ad?.status, patchAd]);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -138,9 +151,20 @@ export default function ProductPage() {
     patchAd({ marked_sold_at: marking ? new Date().toISOString() : null });
   };
 
+  const isPendingPreview = ad.status === "pending";
+
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="mx-auto max-w-7xl px-4 py-8">
+        {isPendingPreview ? (
+          <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-bold">{t("product.pendingReview")}</p>
+            <p className="mt-1">{t("product.pendingOwnerHint")}</p>
+            <a href={`/my-ads/edit/${ad.id}`} className="mt-2 inline-block font-bold text-[#FF6321] underline">
+              {t("product.editListing")}
+            </a>
+          </div>
+        ) : null}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2 space-y-6">
             <div className="rounded-3xl bg-white p-4 shadow-sm border border-gray-100">
@@ -166,11 +190,11 @@ export default function ProductPage() {
               <h2 className="text-2xl font-bold">{t("product.description")}</h2>
               <p className="text-gray-600 whitespace-pre-wrap">{ad.description}</p>
 
-              {ad.attributes && Object.keys(cleanAdAttributes(ad.attributes)).length > 0 && (
+              {ad.attributes && Object.keys(displayAdAttributes(ad.attributes)).length > 0 && (
                 <div className="border-t pt-6">
                   <h3 className="font-bold text-gray-900 mb-4">{t("product.specifications")}</h3>
                   <div className="grid grid-cols-2 gap-4">
-                    {Object.entries(cleanAdAttributes(ad.attributes)).map(([key, value]) => {
+                    {Object.entries(displayAdAttributes(ad.attributes)).map(([key, value]) => {
                       const { label, val } = getAttributeDisplay(key, value);
                       return (
                         <div key={key} className="bg-gray-50 p-3 rounded-lg">
@@ -208,7 +232,7 @@ export default function ProductPage() {
                 </div>
 
                 <div className="space-y-3">
-                  {isSeller && !auction ? (
+                  {isSeller && !auction && !isPendingPreview ? (
                     <button
                       type="button"
                       onClick={handleToggleSold}
@@ -226,7 +250,7 @@ export default function ProductPage() {
                           : t("myAds.markSold")}
                     </button>
                   ) : null}
-                  <SellerContact adId={ad.id} loggedIn={Boolean(userId)} sold={isMarkedSold} />
+                  {!isPendingPreview ? <SellerContact adId={ad.id} loggedIn={Boolean(userId)} sold={isMarkedSold} /> : null}
                 </div>
               </div>
             )}

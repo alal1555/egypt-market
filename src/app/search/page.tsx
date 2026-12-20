@@ -11,6 +11,8 @@ import { extractSpecs } from "@/lib/utils";
 import { getDisplayPrice } from "@/constants/auction";
 import { restCloseExpiredAuctions } from "@/lib/auction";
 import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
+import { expandSearchTerms, matchingCategorySlugs, textMatchesQuery } from "@/lib/search-query";
+import { EGYPT_GOVERNORATES, findGovernorate, locationSearchTerms, placeLabel } from "@/lib/egypt-locations";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 interface Ad {
@@ -36,12 +38,27 @@ function buildKeywordFilter(
 ) {
   const term = sanitizeSearchTerm(raw);
   if (!term) return "";
-  const parts = [`title.ilike.%${term}%`, `description.ilike.%${term}%`];
-  const needle = term.toLowerCase();
-  const makeIds = makes.filter((make) => make.name.toLowerCase().includes(needle)).map((make) => make.id);
-  const modelIds = models.filter((model) => model.name.toLowerCase().includes(needle)).map((model) => model.id);
+  const variants = expandSearchTerms(term).map(sanitizeSearchTerm).filter(Boolean);
+  const parts: string[] = [];
+  for (const variant of variants) {
+    parts.push(`title.ilike.%${variant}%`, `description.ilike.%${variant}%`, `location.ilike.%${variant}%`);
+  }
+  const makeIds = makes.filter((make) => variants.some((variant) => textMatchesQuery(make.name, variant))).map((make) => make.id);
+  const modelIds = models.filter((model) => variants.some((variant) => textMatchesQuery(model.name, variant))).map((model) => model.id);
+  const categorySlugs = matchingCategorySlugs(term);
   if (makeIds.length) parts.push(`attributes->>make_id.in.(${makeIds.join(",")})`);
   if (modelIds.length) parts.push(`attributes->>model_id.in.(${modelIds.join(",")})`);
+  if (categorySlugs.length) parts.push(`category_slug.in.(${categorySlugs.join(",")})`);
+  return parts.join(",");
+}
+
+function locationFilter(governorate: string, city: string) {
+  if (!governorate) return "";
+  const terms = locationSearchTerms(governorate, city).map(sanitizeSearchTerm).filter(Boolean);
+  const parts = city
+    ? [`attributes->>city.eq.${city}`]
+    : [`attributes->>governorate.eq.${governorate}`];
+  for (const term of terms) parts.push(`location.ilike.%${term}%`);
   return parts.join(",");
 }
 
@@ -53,6 +70,11 @@ function SearchResults() {
   const mainCatFilter = searchParams.get("main_cat") || "";
   const subCatFilter = searchParams.get("sub_cat") || "";
   const listingsMode = searchParams.get("listings") === "auction" ? "auction" : "fixed";
+  const sort = searchParams.get("sort") || "newest";
+  const minPrice = searchParams.get("min_price") || "";
+  const maxPrice = searchParams.get("max_price") || "";
+  const governorate = searchParams.get("governorate") || "";
+  const city = searchParams.get("city") || "";
 
   const [ads, setAds] = useState<Ad[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -61,7 +83,7 @@ function SearchResults() {
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
   const [modelsMap, setModelsMap] = useState<Record<number, string>>({});
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const subCategoryAttributes = useMemo(() => getAttributesBySlug(subCatFilter), [subCatFilter]);
   const selectedMainCategoryObj = useMemo(() => CATEGORY_CONFIG.find((c) => c.slug === mainCatFilter), [mainCatFilter]);
@@ -105,11 +127,15 @@ function SearchResults() {
     if (mainCatFilter) count++;
     if (subCatFilter) count++;
     if (query) count++;
+    if (minPrice || maxPrice) count++;
+    if (governorate) count++;
+    if (city) count++;
+    if (sort !== "newest") count++;
     count += Object.keys(activeAttrs).length;
     return count;
-  }, [mainCatFilter, subCatFilter, query, activeAttrs]);
+  }, [mainCatFilter, subCatFilter, query, activeAttrs, minPrice, maxPrice, governorate, city, sort]);
 
-  const searchKey = `${query}|${mainCatFilter}|${subCatFilter}|${listingsMode}|${JSON.stringify(activeAttrs)}`;
+  const searchKey = `${query}|${mainCatFilter}|${subCatFilter}|${listingsMode}|${sort}|${minPrice}|${maxPrice}|${governorate}|${city}|${JSON.stringify(activeAttrs)}`;
   const loading = loadedKey !== searchKey;
 
   const updateURL = (updatedParams: Record<string, string | null>) => {
@@ -161,6 +187,10 @@ function SearchResults() {
       }
       const keywordFilter = buildKeywordFilter(query, makes, models);
       if (keywordFilter) q = q.or(keywordFilter);
+      if (minPrice && !Number.isNaN(Number(minPrice))) q = q.gte("price", Number(minPrice));
+      if (maxPrice && !Number.isNaN(Number(maxPrice))) q = q.lte("price", Number(maxPrice));
+      const placeFilter = locationFilter(governorate, city);
+      if (placeFilter) q = q.or(placeFilter);
 
       Object.entries(activeAttrs).forEach(([key, values]) => {
         if (values.length === 0) return;
@@ -184,7 +214,14 @@ function SearchResults() {
         }
       });
 
-      const { data, error } = await q.order("created_at", { ascending: false });
+      const ordered =
+        sort === "price_asc"
+          ? q.order("price", { ascending: true })
+          : sort === "price_desc"
+            ? q.order("price", { ascending: false })
+            : q.order("created_at", { ascending: false });
+
+      const { data, error } = await ordered;
       if (cancelled) return;
       if (error) console.error("Search Error:", error);
       setAds(error ? [] : data || []);
@@ -202,7 +239,7 @@ function SearchResults() {
     return () => {
       cancelled = true;
     };
-  }, [query, mainCatFilter, subCatFilter, activeAttrs, subCategoryAttributes, listingsMode, searchKey]);
+  }, [query, mainCatFilter, subCatFilter, activeAttrs, subCategoryAttributes, listingsMode, searchKey, sort, minPrice, maxPrice, governorate, city]);
 
   const filterProps = {
     mainCatFilter,
@@ -222,6 +259,23 @@ function SearchResults() {
       {/* Desktop category bar + listing type toggle */}
       <div className="hidden md:block bg-white p-6 rounded-2xl border mb-6 shadow-sm space-y-5">
         <SearchFilters {...filterProps} showCategories showAttributes={false} />
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <select value={sort} onChange={(e) => updateURL({ sort: e.target.value === "newest" ? null : e.target.value })} className="p-3 bg-gray-50 rounded-xl border text-sm">
+            <option value="newest">{t("search.newest")}</option>
+            <option value="price_asc">{t("search.priceLow")}</option>
+            <option value="price_desc">{t("search.priceHigh")}</option>
+          </select>
+          <input type="number" min={0} placeholder={t("search.min")} value={minPrice} onChange={(e) => updateURL({ min_price: e.target.value || null })} className="p-3 bg-gray-50 rounded-xl border text-sm" aria-label={t("search.priceRange")} />
+          <input type="number" min={0} placeholder={t("search.max")} value={maxPrice} onChange={(e) => updateURL({ max_price: e.target.value || null })} className="p-3 bg-gray-50 rounded-xl border text-sm" aria-label={t("search.priceRange")} />
+          <select value={governorate} onChange={(e) => updateURL({ governorate: e.target.value || null, city: null })} className="p-3 bg-gray-50 rounded-xl border text-sm">
+            <option value="">{t("search.allGovernorates")}</option>
+            {EGYPT_GOVERNORATES.map((gov) => <option key={gov.id} value={gov.id}>{placeLabel(gov, locale)}</option>)}
+          </select>
+          <select value={city} disabled={!governorate} onChange={(e) => updateURL({ city: e.target.value || null })} className="p-3 bg-gray-50 rounded-xl border text-sm disabled:opacity-50">
+            <option value="">{t("search.allCities")}</option>
+            {(findGovernorate(governorate)?.cities || []).map((item) => <option key={item.id} value={item.id}>{placeLabel(item, locale)}</option>)}
+          </select>
+        </div>
         <div className="flex rounded-xl border border-gray-200 p-1 bg-gray-50 w-full max-w-md">
           <button
             type="button"
@@ -400,8 +454,25 @@ function SearchResults() {
               </button>
             </div>
 
-            <div className="overflow-y-auto px-4 py-4 flex-1">
+            <div className="overflow-y-auto px-4 py-4 flex-1 space-y-3">
               <SearchFilters {...filterProps} showCategories />
+              <select value={sort} onChange={(e) => updateURL({ sort: e.target.value === "newest" ? null : e.target.value })} className="w-full p-3 bg-gray-50 rounded-xl border text-sm">
+                <option value="newest">{t("search.newest")}</option>
+                <option value="price_asc">{t("search.priceLow")}</option>
+                <option value="price_desc">{t("search.priceHigh")}</option>
+              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="number" min={0} placeholder={t("search.min")} value={minPrice} onChange={(e) => updateURL({ min_price: e.target.value || null })} className="p-3 bg-gray-50 rounded-xl border text-sm" />
+                <input type="number" min={0} placeholder={t("search.max")} value={maxPrice} onChange={(e) => updateURL({ max_price: e.target.value || null })} className="p-3 bg-gray-50 rounded-xl border text-sm" />
+              </div>
+              <select value={governorate} onChange={(e) => updateURL({ governorate: e.target.value || null, city: null })} className="w-full p-3 bg-gray-50 rounded-xl border text-sm">
+                <option value="">{t("search.allGovernorates")}</option>
+                {EGYPT_GOVERNORATES.map((gov) => <option key={gov.id} value={gov.id}>{placeLabel(gov, locale)}</option>)}
+              </select>
+              <select value={city} disabled={!governorate} onChange={(e) => updateURL({ city: e.target.value || null })} className="w-full p-3 bg-gray-50 rounded-xl border text-sm disabled:opacity-50">
+                <option value="">{t("search.allCities")}</option>
+                {(findGovernorate(governorate)?.cities || []).map((item) => <option key={item.id} value={item.id}>{placeLabel(item, locale)}</option>)}
+              </select>
             </div>
 
             <div className="shrink-0 p-4 border-t border-gray-100 pb-6">

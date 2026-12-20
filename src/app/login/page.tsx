@@ -103,7 +103,9 @@ function LoginForm() {
         setIsSignUp(false);
         setSignupDone(true);
         setLoginHint(t("auth.accountCreatedCheckEmail"));
-        router.replace("/login?signup=1");
+        const next = searchParams.get("next");
+        const nextQs = next && next.startsWith("/") && !next.startsWith("//") ? `&next=${encodeURIComponent(next)}` : "";
+        router.replace(`/login?signup=1${nextQs}`);
       }
     } else {
       try {
@@ -125,7 +127,7 @@ function LoginForm() {
           }
         } else {
           const next = searchParams.get("next");
-          router.push(next && next.startsWith("/") ? next : "/");
+          router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
           router.refresh();
         }
       } catch {
@@ -141,7 +143,9 @@ function LoginForm() {
     setLoginHint(null);
     setNeedsEmailConfirm(false);
     setEmailRateLimited(false);
-    router.replace(nextIsSignUp ? "/login?mode=signup" : "/login");
+    const next = searchParams.get("next");
+    const nextQs = next && next.startsWith("/") && !next.startsWith("//") ? `&next=${encodeURIComponent(next)}` : "";
+    router.replace(nextIsSignUp ? `/login?mode=signup${nextQs}` : `/login${nextQs ? `?${nextQs.slice(1)}` : ""}`);
   };
 
   const handleResendConfirmation = async () => {
@@ -168,6 +172,12 @@ function LoginForm() {
       setResendingEmail(false);
     }
   };
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    const next = searchParams.get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//")) router.replace(next);
+  }, [loggedIn, router, searchParams]);
 
   if (!sessionReady) {
     return (
