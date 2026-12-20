@@ -3,13 +3,14 @@
 import { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
-import { Search, Compass, Heart, Shield, Crown, LayoutGrid, PlusCircle, User } from "lucide-react";
+import { Search, Compass, Heart, Shield, Crown, LayoutGrid, PlusCircle, User, Bell, MessageCircle } from "lucide-react";
 import { HOME_REFRESH_EVENT } from "@/lib/home";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AdminPendingBadge from "@/components/AdminPendingBadge";
 import { usePendingAdsCount } from "@/hooks/usePendingAdsCount";
 import { useUnreadModerationNotesCount } from "@/hooks/useUnreadModerationNotesCount";
+import { useUnreadNotificationsCount } from "@/hooks/useUnreadNotificationsCount";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { navigateSearchQuery } from "@/lib/search-navigation";
 
@@ -23,6 +24,7 @@ function NavbarContent() {
   const isAdmin = userRole === "admin" || userRole === "super";
   const pendingAdsCount = usePendingAdsCount(userRole);
   const moderationNotesCount = useUnreadModerationNotesCount(user?.id);
+  const unreadNotifications = useUnreadNotificationsCount(user?.id);
 
   // Sync the search input with the URL 'q' parameter
   useEffect(() => {
@@ -138,6 +140,18 @@ function NavbarContent() {
                 </span>
               </Link>
 
+              <Link href="/messages" prefetch={false} className="p-1.5 text-gray-600 hover:text-[#FF6321]" aria-label={t("nav.messages")}>
+                <MessageCircle size={18} />
+              </Link>
+              <Link
+                href="/notifications"
+                prefetch={false}
+                aria-label={unreadNotifications > 0 ? t("nav.notificationsBadge", { count: unreadNotifications }) : t("nav.notifications")}
+                className="relative p-1.5 text-gray-600 hover:text-[#FF6321]"
+              >
+                <Bell size={18} />
+                <AdminPendingBadge count={unreadNotifications} className="-top-1 -end-1" />
+              </Link>
               <Link href="/profile" prefetch={false} className="p-1.5 text-gray-600 hover:text-[#FF6321] font-bold text-sm flex items-center gap-1">
                 <User size={18} />
                 <span>{t("nav.profile")}</span>
@@ -195,6 +209,15 @@ function NavbarContent() {
           )}
           {user ? (
             <>
+              <Link
+                href="/notifications"
+                prefetch={false}
+                aria-label={unreadNotifications > 0 ? t("nav.notificationsBadge", { count: unreadNotifications }) : t("nav.notifications")}
+                className="relative p-2 text-gray-600 border border-gray-200 rounded-xl bg-white"
+              >
+                <Bell size={16} />
+                <AdminPendingBadge count={unreadNotifications} className="-top-1 -end-1" />
+              </Link>
               <Link
                 href="/profile"
                 prefetch={false}

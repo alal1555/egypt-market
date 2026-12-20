@@ -6,6 +6,7 @@ import AdCard from "@/components/AdCard";
 import { Heart } from "lucide-react";
 import { extractSpecs } from "@/lib/utils";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import { formatLocaleDate } from "@/lib/format-date";
 
 interface Ad {
   id: string;
@@ -28,7 +29,7 @@ export default function FavoritesPage() {
   // Maps for Make and Model name lookup
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
   const [modelsMap, setModelsMap] = useState<Record<number, string>>({});
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   useEffect(() => {
     async function loadData() {
@@ -125,7 +126,7 @@ export default function FavoritesPage() {
               currentUserId={user.id}
               // This now handles both Vehicles (formatted) and Pets (dynamic all-attributes)
               specs={extractSpecs(ad.attributes)}
-              postedDate={ad.created_at ? new Date(ad.created_at).toLocaleDateString() : undefined}
+              postedDate={ad.created_at ? formatLocaleDate(ad.created_at, locale) : undefined}
               // Vehicle-specific lookups (will be undefined for pets/others)
               makeName={ad.attributes?.make_id ? makesMap[ad.attributes.make_id] : undefined}
               modelName={ad.attributes?.model_id ? modelsMap[ad.attributes.model_id] : undefined}

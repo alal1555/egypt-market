@@ -5,6 +5,11 @@ import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { MapPin } from "lucide-react";
 import SellerContact from "@/components/SellerContact";
+import SellerTrustCard from "@/components/SellerTrustCard";
+import ReportAdButton from "@/components/ReportAdButton";
+import MessageSellerButton from "@/components/MessageSellerButton";
+import ListingPhoto from "@/components/ListingPhoto";
+import { formatLocaleDate } from "@/lib/format-date";
 import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
 import AdViewCount from "@/components/AdViewCount";
 import { recordAdView } from "@/lib/ad-views";
@@ -169,7 +174,7 @@ export default function ProductPage() {
           <div className="lg:col-span-2 space-y-6">
             <div className="rounded-3xl bg-white p-4 shadow-sm border border-gray-100">
               <div className="relative rounded-2xl overflow-hidden bg-gray-50">
-                <img src={activeImage || ""} alt={ad.title} className="w-full h-96 object-contain" />
+                <ListingPhoto src={activeImage} alt={ad.title} className="w-full h-96 object-contain" />
                 {isMarkedSold ? <SoldStampOverlay size="hero" /> : null}
               </div>
               <div className="flex gap-2 mt-4 overflow-x-auto">
@@ -180,7 +185,7 @@ export default function ProductPage() {
                     onClick={() => setActiveImage(img)}
                     className={`w-20 h-20 rounded-lg overflow-hidden border-2 ${activeImage === img ? "border-[#FF6321]" : "border-transparent"}`}
                   >
-                    <img src={img} className="w-full h-full object-cover" alt="" />
+                    <ListingPhoto src={img} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>
@@ -251,6 +256,14 @@ export default function ProductPage() {
                     </button>
                   ) : null}
                   {!isPendingPreview ? <SellerContact adId={ad.id} loggedIn={Boolean(userId)} sold={isMarkedSold} /> : null}
+                  {!isPendingPreview && !isMarkedSold ? (
+                    <MessageSellerButton
+                      adId={ad.id}
+                      sellerId={ad.user_id}
+                      loggedIn={Boolean(userId)}
+                      isSeller={isSeller}
+                    />
+                  ) : null}
                 </div>
               </div>
             )}
@@ -295,10 +308,20 @@ export default function ProductPage() {
                           : t("product.whatsapp")
                       }
                     />
+                    <MessageSellerButton
+                      adId={ad.id}
+                      sellerId={ad.user_id}
+                      loggedIn={Boolean(userId)}
+                      isSeller={isSeller}
+                    />
                   </div>
                 )}
               </div>
             )}
+
+            <SellerTrustCard adId={ad.id} />
+
+            <ReportAdButton adId={ad.id} loggedIn={Boolean(userId)} isSeller={isSeller} />
 
             <div className="rounded-3xl bg-white p-4 shadow-sm border border-gray-100">
               <ShareAdMenu
@@ -343,7 +366,7 @@ export default function ProductPage() {
                     specs={extractSpecs(item.attributes)}
                     makeName={item.attributes?.make_id ? makesMap[item.attributes.make_id] : undefined}
                     modelName={item.attributes?.model_id ? modelsMap[item.attributes.model_id] : undefined}
-                    postedDate={item.created_at ? new Date(item.created_at).toLocaleDateString() : undefined}
+                    postedDate={item.created_at ? formatLocaleDate(item.created_at, locale) : undefined}
                   />
                 ))}
               </div>

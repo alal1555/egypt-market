@@ -15,6 +15,7 @@ import { expandSearchTerms, matchingCategorySlugs, textMatchesQuery } from "@/li
 import { navigateSearchQuery } from "@/lib/search-navigation";
 import { EGYPT_GOVERNORATES, findGovernorate, locationSearchTerms, placeLabel } from "@/lib/egypt-locations";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import { formatLocaleDate } from "@/lib/format-date";
 
 interface Ad {
   id: string; title: string; price: number; location: string; category_slug: string;
@@ -402,7 +403,7 @@ function SearchResults() {
                     specs={extractSpecs(ad.attributes)}
                     makeName={makesMap[ad.attributes?.make_id]}
                     modelName={modelsMap[ad.attributes?.model_id]}
-                    postedDate={new Date(ad.created_at).toLocaleDateString()}
+                    postedDate={formatLocaleDate(ad.created_at, locale)}
                     listing_type={ad.listing_type}
                     auction_current_bid={ad.auction_current_bid}
                     auction_bid_count={ad.auction_bid_count}
@@ -417,6 +418,7 @@ function SearchResults() {
               {ads.length === 0 && (
                 <div className="text-center py-16 text-gray-500">
                   {listingsMode === "auction" ? t("searchPage.noAuctions") : t("searchPage.noMatch")}
+                  {listingsMode !== "auction" ? <p className="text-sm mt-1">{t("searchPage.noMatchHint")}</p> : null}
                   {hasActiveFilters && (
                     <button
                       onClick={clearFiltersKeepListingMode}

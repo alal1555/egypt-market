@@ -5,7 +5,7 @@ Classifieds marketplace for Egypt — buy/sell vehicles, properties, pets, elect
 - **Repo:** https://github.com/alal1555/egypt-market
 - **Owner:** Aly (`alal1555`)
 - **Primary color:** `#FF6321`
-- **Last updated:** Nov 7, 2026
+- **Last updated:** Dec 20, 2026
 
 ---
 
@@ -74,7 +74,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 |-------|---------|
 | `/` | Home feed — all active ads; category bar navigates to search |
 | `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`, `?sort=`, `?min_price=`, `?max_price=`, `?governorate=`, `?city=`). Keyword search expands English/Arabic synonyms and normalizes ى/ي and ة/ه. Main-category filter matches every sub-category in that group. Re-search and filter changes update the query string even when the page was opened with existing params. |
-| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact. The owner can open a pending listing and see a Pending review preview. Live listings show safety tips and related listings, with an empty state when none match. |
+| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact. The owner can open a pending listing and see a Pending review preview. Live listings show seller name, member-since, phone-verified badge, report, message seller, safety tips, and related listings. |
 | `/post-ad` | Create listing (status → `pending`). Insert returns `select=id` only, because `seller_phone` is not publicly selectable. Guests can fill the form; login/signup returns them to `/post-ad` with the draft restored. Location is governorate + city, stored in `attributes` and composed into `location`. |
 | `/my-ads` | User's listings |
 | `/my-ads/edit/[id]` | Edit listing. Price and description changes on a live ad stay live; other edits reset status to `pending`. |
@@ -84,7 +84,10 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | `/forgot-password` | Send reset email |
 | `/reset-password` | Set new password from recovery token |
 | `/auth/callback` | Forwards hash to `/reset-password` |
-| `/profile` | View/edit name & phone (client-only, no SSR) |
+| `/profile` | View/edit name & phone, change password, delete account (client-only, no SSR) |
+| `/messages` | Buyer–seller conversations |
+| `/messages/[id]` | One conversation |
+| `/notifications` | In-app notifications for messages, listing decisions, and admin notes |
 | `/wallet/top-up` | Add EGP balance via Paymob |
 | `/wallet/top-up/result` | Payment confirmation page |
 | `/pricing` | Ad posting price list |
@@ -118,10 +121,13 @@ Full SQL + RLS: see [`supabase/README.md`](supabase/README.md)
 `id`, `user_id`, `title`, `price`, `location`, `description`, `category_slug`, `attributes` (JSONB), `images` (text[]), `seller_phone`, `status` (`pending` | `active` | `banned`), `created_at`, `view_count` (detail-page views via `increment_ad_view`). New posts also store `attributes.governorate`, `attributes.city`, and optional `attributes.neighborhood`. After `supabase/seller-phone-privacy.sql`, anon/authenticated cannot `SELECT seller_phone`; reveal it with `get_ad_seller_phone`. Inserts must request only granted columns (the app uses `select=id`).
 
 ### `profiles`
-`id` (FK auth.users), `role` (`user` | `admin` | `super`)
+`id` (FK auth.users), `role` (`user` | `admin` | `super`), `full_name`, `created_at`, `phone_verified`. Public listing pages read name, member-since, and phone verification through `get_public_seller_card`.
 
 ### `favorites`
 `id`, `user_id`, `ad_id`
+
+### `ad_reports` / `message_threads` / `messages` / `notifications`
+Trust tables from `supabase/account-trust.sql`. Reports and messages require login. Notifications are created for new messages, moderation notes, approval, and rejection.
 
 ### `makes` / `models`
 Vehicle make/model lookup for dynamic attributes.
@@ -145,7 +151,8 @@ Single source of truth: `src/constants/categoryConfig.ts`
 | Flow | Notes |
 |------|-------|
 | Signup | Metadata: `full_name`, `phone_number` |
-| Login | `signInWithPassword` |
+| Login | `signInWithPassword`, then leave `/login` for `next` or home with a welcome message |
+| Signup | Shows a success message and asks the user to confirm email before login |
 | Password reset | `detectSessionInUrl: false`, `flowType: "implicit"` — manual hash handling |
 | Reset page | Direct REST `PUT /auth/v1/user` with recovery bearer token (avoids SDK hang) |
 | Callback | `/auth/callback` → `/reset-password` preserving hash |
