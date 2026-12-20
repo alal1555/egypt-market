@@ -444,6 +444,7 @@ export const ar = {
     showResults: "عرض {count} نتيجة",
     viewFixed: "إعلانات",
     viewAuctions: "مزاد",
+    loading: "جاري تحميل الإعلانات...",
   },
   forgotPassword: {
     title: "إعادة تعيين كلمة المرور",

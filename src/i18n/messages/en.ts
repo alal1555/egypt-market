@@ -444,6 +444,7 @@ export const en = {
     showResults: "Show {count} results",
     viewFixed: "Ads",
     viewAuctions: "Auctions",
+    loading: "Loading listings...",
   },
   forgotPassword: {
     title: "Reset Password",

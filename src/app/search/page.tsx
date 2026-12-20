@@ -25,6 +25,26 @@ interface Ad {
   view_count?: number | null;
 }
 
+function sanitizeSearchTerm(raw: string) {
+  return raw.replace(/[%_,.()]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function buildKeywordFilter(
+  raw: string,
+  makes: { id: number; name: string }[],
+  models: { id: number; name: string }[],
+) {
+  const term = sanitizeSearchTerm(raw);
+  if (!term) return "";
+  const parts = [`title.ilike.%${term}%`, `description.ilike.%${term}%`];
+  const needle = term.toLowerCase();
+  const makeIds = makes.filter((make) => make.name.toLowerCase().includes(needle)).map((make) => make.id);
+  const modelIds = models.filter((model) => model.name.toLowerCase().includes(needle)).map((model) => model.id);
+  if (makeIds.length) parts.push(`attributes->>make_id.in.(${makeIds.join(",")})`);
+  if (modelIds.length) parts.push(`attributes->>model_id.in.(${modelIds.join(",")})`);
+  return parts.join(",");
+}
+
 function SearchResults() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -35,6 +55,7 @@ function SearchResults() {
   const listingsMode = searchParams.get("listings") === "auction" ? "auction" : "fixed";
 
   const [ads, setAds] = useState<Ad[]>([]);
+  const [loading, setLoading] = useState(true);
   const [allMakes, setAllMakes] = useState<{ id: number; name: string }[]>([]);
   const [allModels, setAllModels] = useState<{ id: number; name: string; make_id: number }[]>([]);
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
@@ -104,8 +125,23 @@ function SearchResults() {
   };
 
   useEffect(() => {
+    let cancelled = false;
+
     async function executeSearch() {
+      setLoading(true);
       await restCloseExpiredAuctions();
+
+      let makes = allMakes;
+      let models = allModels;
+      if (query && (makes.length === 0 || models.length === 0)) {
+        const [makesRes, modelsRes] = await Promise.all([
+          supabase.from("makes").select("id, name").order("name"),
+          supabase.from("models").select("id, name, make_id"),
+        ]);
+        if (makesRes.data) makes = makesRes.data;
+        if (modelsRes.data) models = modelsRes.data;
+      }
+      if (cancelled) return;
 
       let q = supabase.from("ads").select(PUBLIC_AD_SELECT).eq("status", "active").is("marked_sold_at", null);
 
@@ -121,7 +157,8 @@ function SearchResults() {
         const subs = getCategoryGroups()[mainCatFilter];
         if (subs?.length) q = q.in("category_slug", subs);
       }
-      if (query) q = q.or(`title.ilike.%${query}%,description.ilike.%${query}%`);
+      const keywordFilter = buildKeywordFilter(query, makes, models);
+      if (keywordFilter) q = q.or(keywordFilter);
 
       Object.entries(activeAttrs).forEach(([key, values]) => {
         if (values.length === 0) return;
@@ -146,10 +183,16 @@ function SearchResults() {
       });
 
       const { data, error } = await q.order("created_at", { ascending: false });
+      if (cancelled) return;
       if (error) console.error("Search Error:", error);
-      setAds(data || []);
+      setAds(error ? [] : data || []);
+      setLoading(false);
     }
+
     executeSearch();
+    return () => {
+      cancelled = true;
+    };
   }, [query, mainCatFilter, subCatFilter, activeAttrs, subCategoryAttributes, listingsMode]);
 
   const filterProps = {
@@ -249,9 +292,11 @@ function SearchResults() {
                 )}
               </button>
               <h2 className="text-base md:text-xl font-bold text-gray-900 truncate">
-                {listingsMode === "auction"
-                  ? t("searchPage.auctionsFound", { count: ads.length })
-                  : t("searchPage.adsFound", { count: ads.length })}
+                {loading
+                  ? t("searchPage.loading")
+                  : listingsMode === "auction"
+                    ? t("searchPage.auctionsFound", { count: ads.length })
+                    : t("searchPage.adsFound", { count: ads.length })}
               </h2>
             </div>
             {hasActiveFilters && (
@@ -270,43 +315,53 @@ function SearchResults() {
             </p>
           )}
 
-          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
-            {ads.map((ad) => (
-              <AdCard
-                key={ad.id}
-                id={ad.id}
-                title={ad.title}
-                price={String(getDisplayPrice(ad))}
-                location={ad.location}
-                category={ad.category_slug}
-                imageUrl={ad.images?.[0]}
-                specs={extractSpecs(ad.attributes)}
-                makeName={makesMap[ad.attributes?.make_id]}
-                modelName={modelsMap[ad.attributes?.model_id]}
-                postedDate={new Date(ad.created_at).toLocaleDateString()}
-                listing_type={ad.listing_type}
-                auction_current_bid={ad.auction_current_bid}
-                auction_bid_count={ad.auction_bid_count}
-                auction_ends_at={ad.auction_ends_at}
-                auction_status={ad.auction_status}
-                marked_sold_at={ad.marked_sold_at}
-                view_count={ad.view_count}
-              />
-            ))}
-          </div>
-
-          {ads.length === 0 && (
-            <div className="text-center py-16 text-gray-500">
-              {listingsMode === "auction" ? t("searchPage.noAuctions") : t("searchPage.noMatch")}
-              {hasActiveFilters && (
-                <button
-                  onClick={clearFiltersKeepListingMode}
-                  className="block mx-auto mt-3 text-sm text-[#FF6321] font-bold underline"
-                >
-                  {t("searchPage.clearFilters")}
-                </button>
-              )}
+          {loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6" aria-busy="true" aria-live="polite">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={index} className="h-72 rounded-2xl bg-gray-100 animate-pulse" />
+              ))}
             </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6">
+                {ads.map((ad) => (
+                  <AdCard
+                    key={ad.id}
+                    id={ad.id}
+                    title={ad.title}
+                    price={String(getDisplayPrice(ad))}
+                    location={ad.location}
+                    category={ad.category_slug}
+                    imageUrl={ad.images?.[0]}
+                    specs={extractSpecs(ad.attributes)}
+                    makeName={makesMap[ad.attributes?.make_id]}
+                    modelName={modelsMap[ad.attributes?.model_id]}
+                    postedDate={new Date(ad.created_at).toLocaleDateString()}
+                    listing_type={ad.listing_type}
+                    auction_current_bid={ad.auction_current_bid}
+                    auction_bid_count={ad.auction_bid_count}
+                    auction_ends_at={ad.auction_ends_at}
+                    auction_status={ad.auction_status}
+                    marked_sold_at={ad.marked_sold_at}
+                    view_count={ad.view_count}
+                  />
+                ))}
+              </div>
+
+              {ads.length === 0 && (
+                <div className="text-center py-16 text-gray-500">
+                  {listingsMode === "auction" ? t("searchPage.noAuctions") : t("searchPage.noMatch")}
+                  {hasActiveFilters && (
+                    <button
+                      onClick={clearFiltersKeepListingMode}
+                      className="block mx-auto mt-3 text-sm text-[#FF6321] font-bold underline"
+                    >
+                      {t("searchPage.clearFilters")}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </main>
       </div>
@@ -346,7 +401,7 @@ function SearchResults() {
                 onClick={() => setMobileFiltersOpen(false)}
                 className="w-full py-3 rounded-xl bg-[#FF6321] text-white font-bold hover:bg-[#e85a1e] transition-colors"
               >
-                {t("searchPage.showResults", { count: ads.length })}
+                {loading ? t("searchPage.loading") : t("searchPage.showResults", { count: ads.length })}
               </button>
             </div>
           </div>
