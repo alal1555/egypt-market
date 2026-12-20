@@ -33,6 +33,7 @@ In **Supabase Dashboard → SQL Editor**, run in order:
 10. [`schema-alignment.sql`](./schema-alignment.sql) — fix live drift (orphan ads, legacy columns, NOT NULL, duplicate RLS)
 11. [`admin-users.sql`](./admin-users.sql) — admin user list with emails (`admin_list_users` RPC)
 12. [`super-renew-ad.sql`](./super-renew-ad.sql) — super admin renew any listing without charging seller (`super_renew_ad` RPC)
+13. [`seller-phone-privacy.sql`](./seller-phone-privacy.sql) — hide `seller_phone` from direct reads; reveal via `get_ad_seller_phone`. Run only after the matching app deploy.
 
 If tables already exist, compare columns and add missing ones manually instead of re-running `create table`.
 

@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { computeExpiresAt } from "@/constants/adPricing";
 import { notifyPendingAdsChanged } from "@/hooks/usePendingAdsCount";
+import { fetchSellerPhone } from "@/lib/seller-phone";
+import { notifySellerAdEvent } from "@/lib/notify-seller-ad";
+import { readStoredAccessToken } from "@/lib/auth-client";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import { adminAr } from "@/i18n/content/admin.ar";
 import { adminEn, type AdminContent } from "@/i18n/content/admin.en";
@@ -162,7 +165,7 @@ export default function AdminDashboard() {
         supabase
           .from("ads")
           .select(
-            "id, title, price, location, status, description, images, created_at, expires_at, category_slug, seller_phone, attributes, listing_type, auction_duration_hours, auction_status, auction_current_bid, auction_bid_count, auction_ends_at, moderation_note, moderation_note_at",
+            "id, title, price, location, status, description, images, created_at, expires_at, category_slug, attributes, listing_type, auction_duration_hours, auction_status, auction_current_bid, auction_bid_count, auction_ends_at, moderation_note, moderation_note_at",
           )
           .order("created_at", { ascending: false }),
         supabase.from("makes").select("id, name"),
@@ -190,7 +193,14 @@ export default function AdminDashboard() {
         }
       }
 
-      setAds(listings || []);
+      const rows = listings || [];
+      const withPhones = await Promise.all(
+        rows.map(async (ad) => ({
+          ...ad,
+          seller_phone: await fetchSellerPhone(ad.id),
+        })),
+      );
+      setAds(withPhones);
       setProfiles(userProfiles);
       setLoading(false);
     }
@@ -262,6 +272,10 @@ export default function AdminDashboard() {
       );
       setExpandedAdId(null);
       notifyPendingAdsChanged();
+      if (newStatus === "active") {
+        const token = readStoredAccessToken();
+        if (token) notifySellerAdEvent(token, id, "approved");
+      }
     }
     router.refresh();
   };
@@ -283,6 +297,8 @@ export default function AdminDashboard() {
         ad.id === adId ? { ...ad, moderation_note: note, moderation_note_at: at } : ad,
       ),
     );
+    const token = readStoredAccessToken();
+    if (token) notifySellerAdEvent(token, adId, "note");
     return true;
   };
 

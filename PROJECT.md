@@ -74,7 +74,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 |-------|---------|
 | `/` | Home feed — all active ads; category bar navigates to search |
 | `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`) |
-| `/product/[id]` | Ad detail, call/WhatsApp seller |
+| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact |
 | `/post-ad` | Create listing (status → `pending`) |
 | `/my-ads` | User's listings |
 | `/my-ads/edit/[id]` | Edit listing (resets status → `pending`) |
@@ -201,6 +201,7 @@ No email verification gate. No OAuth.
 - Auth (login, signup, reset, profile)
 - Admin dashboard with role hierarchy
 - Mobile bottom nav + responsive layout
+- Seller phone hidden until login + Show number; sold listings leave Explore and hide contact
 - Seller phone on ads (call/WhatsApp links)
 - Mobile search bar in navbar
 - Home category bar deep-links to `/search`

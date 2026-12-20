@@ -225,8 +225,7 @@ export default function PostAdPage() {
 
       setUploading(false);
       notifyPendingAdsChanged();
-      alert(t("postAd.submitted"));
-      router.replace("/my-ads");
+      router.replace("/my-ads?posted=1");
       return;
     } catch (err: unknown) {
       let message = err instanceof Error ? err.message : t("postAd.somethingWrong");

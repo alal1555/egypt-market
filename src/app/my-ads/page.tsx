@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { getSessionUser, readStoredAccessToken } from "@/lib/auth-client";
 import { normalizeSupabaseProjectUrl } from "@/lib/supabase-url";
@@ -31,7 +32,7 @@ import {
 
 type Ad = MyAdRow;
 
-export default function MyAdsPage() {
+function MyAdsPage() {
   const [ads, setAds] = useState<Ad[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
@@ -41,7 +42,14 @@ export default function MyAdsPage() {
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
   const [modelsMap, setModelsMap] = useState<Record<number, string>>({});
   const [noteSeenTick, setNoteSeenTick] = useState(0);
+  const searchParams = useSearchParams();
   const { t } = useTranslation();
+  const flash =
+    searchParams.get("posted") === "1"
+      ? t("myAds.postedFlash")
+      : searchParams.get("updated") === "1"
+        ? t("myAds.updatedFlash")
+        : null;
 
   useEffect(() => {
     let active = true;
@@ -183,6 +191,12 @@ export default function MyAdsPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
+      {flash ? (
+        <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 font-medium">
+          {flash}
+        </div>
+      ) : null}
+
       {countUnreadModerationNotes(ads) > 0 && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 font-medium">
           {t("myAds.unreadModerationBanner", { count: countUnreadModerationNotes(ads) })}
@@ -352,5 +366,13 @@ export default function MyAdsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function MyAdsRoute() {
+  return (
+    <Suspense fallback={<div className="text-center py-20">Loading...</div>}>
+      <MyAdsPage />
+    </Suspense>
   );
 }

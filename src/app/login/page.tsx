@@ -8,6 +8,8 @@ import {
   getSessionUser,
   isEmailNotConfirmedAuthError,
   isEmailRateLimitAuthError,
+  readStoredAccessToken,
+  withTimeout,
 } from "@/lib/auth-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslation } from "@/i18n/LocaleProvider";
@@ -24,6 +26,8 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
   const [loginHint, setLoginHint] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [signupDone, setSignupDone] = useState(false);
   const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
   const [emailRateLimited, setEmailRateLimited] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
@@ -33,11 +37,17 @@ function LoginForm() {
 
   useEffect(() => {
     let active = true;
-    void getSessionUser().then((sessionUser) => {
-      if (!active) return;
-      setLoggedIn(Boolean(sessionUser));
-      setSessionReady(true);
-    });
+    void getSessionUser()
+      .then((sessionUser) => {
+        if (!active) return;
+        setLoggedIn(Boolean(sessionUser) || Boolean(readStoredAccessToken()));
+        setSessionReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoggedIn(Boolean(readStoredAccessToken()));
+        setSessionReady(true);
+      });
     return () => {
       active = false;
     };
@@ -48,6 +58,13 @@ function LoginForm() {
     if (searchParams.get("verified") === "1") {
       setLoginHint(t("auth.emailVerifiedLogin"));
     }
+    if (searchParams.get("reset") === "1") {
+      setLoginHint(t("auth.passwordResetLogin"));
+    }
+    if (searchParams.get("signup") === "1") {
+      setSignupDone(true);
+      setLoginHint(t("auth.accountCreatedCheckEmail"));
+    }
   }, [searchParams, t]);
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -55,6 +72,8 @@ function LoginForm() {
     setLoading(true);
 
     setLoginHint(null);
+    setLoginError(null);
+    setSignupDone(false);
     setNeedsEmailConfirm(false);
     setEmailRateLimited(false);
 
@@ -78,28 +97,39 @@ function LoginForm() {
         if (isEmailRateLimitAuthError(error.message)) {
           setEmailRateLimited(true);
         } else {
-          alert(error.message);
+          setLoginError(error.message);
         }
       } else {
-        alert(t("auth.accountCreatedCheckEmail"));
-        router.push("/login");
+        setIsSignUp(false);
+        setSignupDone(true);
+        setLoginHint(t("auth.accountCreatedCheckEmail"));
+        router.replace("/login?signup=1");
       }
     } else {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: formData.email,
-        password: formData.password,
-      });
+      try {
+        const { error } = await withTimeout(
+          supabase.auth.signInWithPassword({
+            email: formData.email,
+            password: formData.password,
+          }),
+          12_000,
+          t("auth.loginTimedOut"),
+        );
 
-      if (error) {
-        if (isEmailNotConfirmedAuthError(error.message)) {
-          setNeedsEmailConfirm(true);
-          setLoginHint(t("auth.loginEmailNotConfirmed"));
+        if (error) {
+          if (isEmailNotConfirmedAuthError(error.message)) {
+            setNeedsEmailConfirm(true);
+            setLoginHint(t("auth.loginEmailNotConfirmed"));
+          } else {
+            setLoginError(t("auth.incorrectCredentials"));
+          }
         } else {
-          alert(error.message);
+          const next = searchParams.get("next");
+          router.push(next && next.startsWith("/") ? next : "/");
+          router.refresh();
         }
-      } else {
-        router.push("/");
-        router.refresh();
+      } catch {
+        setLoginError(t("auth.loginTimedOut"));
       }
     }
     setLoading(false);
@@ -186,7 +216,13 @@ function LoginForm() {
           </div>
         ) : null}
 
-        {!isSignUp && searchParams.get("verified") === "1" ? (
+        {loginError ? (
+          <div className="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-900">
+            <p>{loginError}</p>
+          </div>
+        ) : null}
+
+        {signupDone || (!isSignUp && (searchParams.get("verified") === "1" || searchParams.get("reset") === "1" || searchParams.get("signup") === "1")) ? (
           <div className="mb-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
             <p>{loginHint ?? t("auth.emailVerifiedLogin")}</p>
           </div>
