@@ -127,8 +127,9 @@ function LoginForm() {
           }
         } else {
           const next = searchParams.get("next");
-          router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
-          router.refresh();
+          const destination = next && next.startsWith("/") && !next.startsWith("//") ? next : "/?welcome=1";
+          window.location.assign(destination);
+          return;
         }
       } catch {
         setLoginError(t("auth.loginTimedOut"));
@@ -176,7 +177,11 @@ function LoginForm() {
   useEffect(() => {
     if (!loggedIn) return;
     const next = searchParams.get("next");
-    if (next && next.startsWith("/") && !next.startsWith("//")) router.replace(next);
+    if (next && next.startsWith("/") && !next.startsWith("//")) {
+      router.replace(next);
+      return;
+    }
+    router.replace("/");
   }, [loggedIn, router, searchParams]);
 
   if (!sessionReady) {
@@ -330,7 +335,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">…</div>}>
       <LoginForm />
     </Suspense>
   );

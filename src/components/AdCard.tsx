@@ -20,6 +20,7 @@ import {
 } from "@/i18n/catalog";
 import SoldStampOverlay from "@/components/SoldStampOverlay";
 import AdViewCount from "@/components/AdViewCount";
+import ListingPhoto from "@/components/ListingPhoto";
 
 interface AdProps extends AuctionAdFields {
   id: string;
@@ -124,7 +125,7 @@ export default function AdCard({
   const isExpiredListing = displayStatus === "expired";
   const isMarkedSold = Boolean(marked_sold_at);
 
-  const displayImage = imageUrl || "https://via.placeholder.com/600x400?text=No+Image";
+  const displayImage = imageUrl || "";
 
   const cardInner = (
       <div className="group flex flex-col w-full overflow-hidden rounded-xl bg-white shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 relative">
@@ -151,7 +152,7 @@ export default function AdCard({
         )}
 
         <div className="relative h-48 w-full overflow-hidden bg-gray-50 flex-shrink-0">
-          <img src={displayImage} alt={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+          <ListingPhoto src={displayImage} alt={title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
           {isMarkedSold ? <SoldStampOverlay size="card" /> : null}
         </div>
         

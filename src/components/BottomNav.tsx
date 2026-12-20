@@ -12,7 +12,7 @@ import { useAuthSession } from "@/hooks/useAuthSession";
 export default function BottomNav() {
   const pathname = usePathname();
   const { t } = useTranslation();
-  const { user, userRole } = useAuthSession();
+  const { user, userRole, displayName } = useAuthSession();
   const isAdmin = userRole === "admin" || userRole === "super";
   const pendingAdsCount = usePendingAdsCount(userRole);
   const moderationNotesCount = useUnreadModerationNotesCount(user?.id);
@@ -107,7 +107,7 @@ export default function BottomNav() {
         }`}
       >
         <div className="w-5 h-5 rounded-full bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-600 uppercase">
-          {user ? user.email?.[0] : "?"}
+          {user ? (displayName || user.user_metadata?.full_name || user.email || "?").trim().charAt(0) : "?"}
         </div>
         <span className="text-[10px] font-bold mt-0.5">{user ? t("nav.profile") : t("nav.login")}</span>
       </Link>

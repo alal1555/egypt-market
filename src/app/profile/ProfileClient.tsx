@@ -23,6 +23,8 @@ import {
 import { getAccessToken } from "@/lib/auth-client";
 import { normalizeSupabaseProjectUrl } from "@/lib/supabase-url";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import ProfileAccountTools from "@/components/ProfileAccountTools";
+import { formatLocaleDate } from "@/lib/format-date";
 
 const supabaseUrl = normalizeSupabaseProjectUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
@@ -134,7 +136,7 @@ export default function ProfileClient() {
   const [verifyTone, setVerifyTone] = useState<"success" | "error" | null>(null);
   const [resendingEmail, setResendingEmail] = useState(false);
   const [emailMessage, setEmailMessage] = useState<string | null>(null);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const emailConfirmed = Boolean(user?.email_confirmed_at);
 
@@ -164,7 +166,7 @@ export default function ProfileClient() {
           email: authUser.email || "",
         });
         if (authUser.created_at) {
-          setMemberSince(new Date(authUser.created_at).toLocaleDateString());
+          setMemberSince(authUser.created_at);
         }
         supabase
           .from("profiles")
@@ -464,7 +466,7 @@ export default function ProfileClient() {
           {memberSince && (
             <span className="inline-flex items-center gap-2 text-gray-500">
               <Calendar size={16} />
-              {t("profile.memberSince", { date: memberSince })}
+              {t("profile.memberSince", { date: formatLocaleDate(memberSince, locale) })}
             </span>
           )}
         </div>
@@ -658,7 +660,7 @@ export default function ProfileClient() {
             <p className="text-xs text-gray-500 mt-3 flex items-center gap-1">
               <CheckCircle size={14} className="text-emerald-500" />
               {t("profile.balanceValidUntil", {
-                date: new Date(wallet.balance_expires_at).toLocaleDateString(),
+                date: formatLocaleDate(wallet.balance_expires_at, locale),
               })}
               {isBalanceExpired(wallet.balance_expires_at) && ` ${t("profile.expired")}`}
             </p>
@@ -733,7 +735,15 @@ export default function ProfileClient() {
           <Link href="/favorites" prefetch={false} className="text-sm font-bold text-gray-600 hover:text-[#FF6321]">
             {t("profile.favoritesLink")}
           </Link>
+          <Link href="/messages" prefetch={false} className="text-sm font-bold text-gray-600 hover:text-[#FF6321]">
+            {t("profile.messagesLink")}
+          </Link>
+          <Link href="/notifications" prefetch={false} className="text-sm font-bold text-gray-600 hover:text-[#FF6321]">
+            {t("profile.notificationsLink")}
+          </Link>
         </div>
+
+        <ProfileAccountTools email={formData.email} />
       </div>
     </div>
   );

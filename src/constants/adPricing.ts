@@ -54,9 +54,10 @@ export function getListingDisplayStatus(ad: {
   return "active";
 }
 
-export function formatExpiryDate(expiresAt: string | null | undefined): string | null {
+export function formatExpiryDate(expiresAt: string | null | undefined, locale?: string): string | null {
   if (!expiresAt) return null;
-  return new Date(expiresAt).toLocaleDateString();
+  const lang = locale || (typeof document !== "undefined" ? document.documentElement.lang : "en");
+  return new Date(expiresAt).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB");
 }
 
 export type AdPricingPlan = {

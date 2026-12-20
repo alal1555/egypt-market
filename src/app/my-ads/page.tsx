@@ -99,8 +99,16 @@ function MyAdsPage() {
     }
 
     void init();
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setUser(null);
+        setAds([]);
+        setLoading(false);
+      }
+    });
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
   }, []);
 
@@ -212,7 +220,8 @@ function MyAdsPage() {
 
       {ads.length === 0 ? (
         <div className="text-center py-20 bg-gray-50 rounded-3xl border-2 border-dashed">
-          <p className="text-gray-500 mb-4">{t("myAds.noListings")}</p>
+          <p className="text-gray-600 font-medium mb-1">{t("myAds.noListings")}</p>
+          <p className="text-sm text-gray-400 mb-4">{t("myAds.noListingsHint")}</p>
           <Link href="/post-ad" className="text-orange-600 font-bold hover:underline">{t("myAds.postFirst")}</Link>
         </div>
       ) : (
@@ -247,6 +256,7 @@ function MyAdsPage() {
                 price={String(displayPrice)}
                 category={ad.category_slug}
                 imageUrl={ad.images?.[0]}
+                view_count={ad.view_count}
                 specs={extractSpecs(ad.attributes)}
                 makeName={
                   ad.attributes?.make_id != null

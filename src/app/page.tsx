@@ -11,6 +11,7 @@ import { restCloseExpiredAuctions } from "@/lib/auction";
 import { HOME_REFRESH_EVENT } from "@/lib/home";
 import { fetchHomeFeed, type HomeAd } from "@/lib/home-feed";
 import { useTranslation } from "@/i18n/LocaleProvider";
+import { formatLocaleDate } from "@/lib/format-date";
 
 /** Latest active ads shown on home — full catalog lives on /search */
 const HOME_RECENT_LIMIT = 36;
@@ -29,7 +30,12 @@ function HomeContent() {
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
   const [modelsMap, setModelsMap] = useState<Record<number, string>>({});
   const loadIdRef = useRef(0);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const [welcome, setWelcome] = useState(false);
+
+  useEffect(() => {
+    setWelcome(new URLSearchParams(window.location.search).get("welcome") === "1");
+  }, []);
 
   // Refetch when navigating to home, on logo re-click, or after refreshKey bump
   useEffect(() => {
@@ -59,11 +65,10 @@ function HomeContent() {
       } catch (err: unknown) {
         if (loadId !== loadIdRef.current) return;
         if (controller.signal.aborted) {
-          setFetchError("Request timed out");
+          setFetchError(t("home.requestTimedOut"));
           return;
         }
-        const message = err instanceof Error ? err.message : "Failed to load listings";
-        setFetchError(message);
+        setFetchError(t("home.loadError"));
       } finally {
         window.clearTimeout(timeoutId);
         if (loadId === loadIdRef.current) setLoading(false);
@@ -112,6 +117,11 @@ function HomeContent() {
       </section>
 
       <main className="mx-auto max-w-[1400px] w-full px-3 py-8 min-h-screen">
+        {welcome ? (
+          <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+            {t("home.welcome")}
+          </div>
+        ) : null}
         {!loading && !fetchError && ads.length > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 px-1">
             <div>
@@ -149,7 +159,7 @@ function HomeContent() {
                 category={ad.category_slug}
                 imageUrl={ad.images?.[0]}
                 specs={ad.attributes ? extractSpecs(ad.attributes) : {}}
-                postedDate={new Date(ad.created_at).toLocaleDateString()}
+                postedDate={formatLocaleDate(ad.created_at, locale)}
                 makeName={
                   ad.attributes?.make_id
                     ? makesMap[Number(ad.attributes.make_id)]
@@ -188,7 +198,8 @@ function HomeContent() {
 
         {!loading && !fetchError && ads.length === 0 && (
           <div className="text-center py-16 text-gray-500">
-            <p className="mb-4">{t("home.noListings")}</p>
+            <p className="mb-1 font-medium text-gray-600">{t("home.noListings")}</p>
+            <p className="mb-4 text-sm">{t("home.noListingsHint")}</p>
             <Link
               href="/post-ad"
               className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF6321] text-white text-sm font-bold hover:bg-[#e85a1e]"
