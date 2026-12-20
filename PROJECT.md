@@ -75,7 +75,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | `/` | Home feed — all active ads; category bar navigates to search |
 | `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`) |
 | `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact |
-| `/post-ad` | Create listing (status → `pending`) |
+| `/post-ad` | Create listing (status → `pending`). Insert returns `select=id` only, because `seller_phone` is not publicly selectable. |
 | `/my-ads` | User's listings |
 | `/my-ads/edit/[id]` | Edit listing (resets status → `pending`) |
 | `/favorites` | Saved ads |
@@ -115,7 +115,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 Full SQL + RLS: see [`supabase/README.md`](supabase/README.md)
 
 ### `ads`
-`id`, `user_id`, `title`, `price`, `location`, `description`, `category_slug`, `attributes` (JSONB), `images` (text[]), `seller_phone`, `status` (`pending` | `active` | `banned`), `created_at`, `view_count` (detail-page views via `increment_ad_view`)
+`id`, `user_id`, `title`, `price`, `location`, `description`, `category_slug`, `attributes` (JSONB), `images` (text[]), `seller_phone`, `status` (`pending` | `active` | `banned`), `created_at`, `view_count` (detail-page views via `increment_ad_view`). After `supabase/seller-phone-privacy.sql`, anon/authenticated cannot `SELECT seller_phone`; reveal it with `get_ad_seller_phone`. Inserts must request only granted columns (the app uses `select=id`).
 
 ### `profiles`
 `id` (FK auth.users), `role` (`user` | `admin` | `super`)

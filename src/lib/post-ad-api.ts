@@ -105,7 +105,10 @@ export async function restCreateAd(
   accessToken: string,
   input: RestCreateAdInput,
 ): Promise<{ id: string }> {
-  const res = await fetch(`${supabaseUrl}/rest/v1/ads`, {
+  // seller_phone is not selectable after supabase/seller-phone-privacy.sql.
+  // return=representation without an explicit select requests every column and fails with
+  // "permission denied for table ads". Ask only for the new row id.
+  const res = await fetch(`${supabaseUrl}/rest/v1/ads?select=id`, {
     method: "POST",
     headers: authHeaders(accessToken, {
       "Content-Type": "application/json",

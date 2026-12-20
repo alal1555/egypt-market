@@ -1,6 +1,8 @@
 -- Hide seller_phone from direct table reads.
 -- Run AFTER the app version that stops selecting seller_phone is deployed.
 -- Running this while production still uses select=* will break listing queries.
+-- INSERT/UPDATE ... RETURNING * also fails after this revoke. Posting must request
+-- only granted columns, e.g. POST /rest/v1/ads?select=id.
 
 revoke select on table public.ads from anon, authenticated;
 
