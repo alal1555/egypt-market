@@ -55,7 +55,7 @@ function SearchResults() {
   const listingsMode = searchParams.get("listings") === "auction" ? "auction" : "fixed";
 
   const [ads, setAds] = useState<Ad[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [allMakes, setAllMakes] = useState<{ id: number; name: string }[]>([]);
   const [allModels, setAllModels] = useState<{ id: number; name: string; make_id: number }[]>([]);
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
@@ -109,6 +109,9 @@ function SearchResults() {
     return count;
   }, [mainCatFilter, subCatFilter, query, activeAttrs]);
 
+  const searchKey = `${query}|${mainCatFilter}|${subCatFilter}|${listingsMode}|${JSON.stringify(activeAttrs)}`;
+  const loading = loadedKey !== searchKey;
+
   const updateURL = (updatedParams: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams.toString());
     Object.entries(updatedParams).forEach(([key, value]) => {
@@ -128,7 +131,6 @@ function SearchResults() {
     let cancelled = false;
 
     async function executeSearch() {
-      setLoading(true);
       await restCloseExpiredAuctions();
 
       let makes = allMakes;
@@ -186,14 +188,21 @@ function SearchResults() {
       if (cancelled) return;
       if (error) console.error("Search Error:", error);
       setAds(error ? [] : data || []);
-      setLoading(false);
+      setLoadedKey(searchKey);
     }
 
-    executeSearch();
+    executeSearch().catch((error) => {
+      console.error("Search Error:", error);
+      if (!cancelled) {
+        setAds([]);
+        setLoadedKey(searchKey);
+      }
+    });
+
     return () => {
       cancelled = true;
     };
-  }, [query, mainCatFilter, subCatFilter, activeAttrs, subCategoryAttributes, listingsMode]);
+  }, [query, mainCatFilter, subCatFilter, activeAttrs, subCategoryAttributes, listingsMode, searchKey]);
 
   const filterProps = {
     mainCatFilter,
