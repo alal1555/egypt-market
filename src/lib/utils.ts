@@ -48,10 +48,19 @@ export const extractSpecs = (attributes: any) => {
 
   // For Pets (Dogs, Cats, Birds, Fish, etc.) and other categories,
   // return all attributes as-is so the AdCard can render them dynamically.
-  return attributes;
+  return displayAdAttributes(attributes);
 };
 
-/** Drop empty attribute values before save/display (avoids stray make_id on non-vehicle ads). */
+const LOCATION_ATTRIBUTE_KEYS = new Set(["governorate", "city", "neighborhood"]);
+
+export function displayAdAttributes(attributes: Record<string, unknown> | null | undefined) {
+  if (!attributes || typeof attributes !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(attributes).filter(([key]) => !LOCATION_ATTRIBUTE_KEYS.has(key)),
+  );
+}
+
+/** Drop empty attribute values before save (avoids stray make_id on non-vehicle ads). */
 export function cleanAdAttributes(attributes: Record<string, unknown> | null | undefined) {
   if (!attributes || typeof attributes !== "object") return {};
   return Object.fromEntries(

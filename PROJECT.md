@@ -73,11 +73,11 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | Route | Purpose |
 |-------|---------|
 | `/` | Home feed — all active ads; category bar navigates to search |
-| `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`) |
-| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact |
-| `/post-ad` | Create listing (status → `pending`). Insert returns `select=id` only, because `seller_phone` is not publicly selectable. |
+| `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`, `?sort=`, `?min_price=`, `?max_price=`, `?governorate=`, `?city=`). Keyword search expands English/Arabic synonyms and normalizes ى/ي and ة/ه. Main-category filter matches every sub-category in that group. |
+| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact. The owner can open a pending listing and see a Pending review preview. |
+| `/post-ad` | Create listing (status → `pending`). Insert returns `select=id` only, because `seller_phone` is not publicly selectable. Guests can fill the form; login/signup returns them to `/post-ad` with the draft restored. Location is governorate + city, stored in `attributes` and composed into `location`. |
 | `/my-ads` | User's listings |
-| `/my-ads/edit/[id]` | Edit listing (resets status → `pending`) |
+| `/my-ads/edit/[id]` | Edit listing. Price and description changes on a live ad stay live; other edits reset status to `pending`. |
 | `/favorites` | Saved ads |
 | `/login` | Login + signup (`?mode=signup`) |
 | `/signup` | Redirects to `/login?mode=signup` |
@@ -115,7 +115,7 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 Full SQL + RLS: see [`supabase/README.md`](supabase/README.md)
 
 ### `ads`
-`id`, `user_id`, `title`, `price`, `location`, `description`, `category_slug`, `attributes` (JSONB), `images` (text[]), `seller_phone`, `status` (`pending` | `active` | `banned`), `created_at`, `view_count` (detail-page views via `increment_ad_view`). After `supabase/seller-phone-privacy.sql`, anon/authenticated cannot `SELECT seller_phone`; reveal it with `get_ad_seller_phone`. Inserts must request only granted columns (the app uses `select=id`).
+`id`, `user_id`, `title`, `price`, `location`, `description`, `category_slug`, `attributes` (JSONB), `images` (text[]), `seller_phone`, `status` (`pending` | `active` | `banned`), `created_at`, `view_count` (detail-page views via `increment_ad_view`). New posts also store `attributes.governorate`, `attributes.city`, and optional `attributes.neighborhood`. After `supabase/seller-phone-privacy.sql`, anon/authenticated cannot `SELECT seller_phone`; reveal it with `get_ad_seller_phone`. Inserts must request only granted columns (the app uses `select=id`).
 
 ### `profiles`
 `id` (FK auth.users), `role` (`user` | `admin` | `super`)
@@ -159,7 +159,7 @@ No email verification gate. No OAuth.
 - **Access:** `profiles.role` = `admin` or `super`
 - **Ads tab:** Approve / reject / ban / restore pending listings
 - **Users tab (super only):** Promote/demote roles
-- **Re-approval:** Editing an active ad sets `status: "pending"`
+- **Re-approval:** Editing title, photos, location, phone, or attributes on an active ad sets `status: "pending"`. Price and description edits stay `active`.
 - **Email on pending:** After post/edit → `POST /api/admin/notify-pending-ad` (Brevo) → `ADMIN_NOTIFY_EMAIL` (default `alal1555@hotmail.com`). Needs `BREVO_API_KEY`.
 
 ---

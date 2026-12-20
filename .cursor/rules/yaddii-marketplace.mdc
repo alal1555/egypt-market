@@ -28,7 +28,7 @@ If dev crashes: kill duplicate node processes, delete `.next`, restart. Keep ~8 
 - **Supabase client:** `src/lib/supabase.ts` (`detectSessionInUrl: false`, `flowType: "implicit"`).
 - **Categories:** `src/constants/categoryConfig.ts` is the single source of truth.
 - **Profile page:** client-only (`ssr: false`); nav links use `prefetch={false}`.
-- **Ad edits** reset status to `pending` (requires admin re-approval).
+- **Ad edits:** price and description changes on a live ad stay `active`. Other edits reset status to `pending` (requires admin re-approval).
 - **Password reset:** recovery token handled via `/auth/callback` → `/reset-password` with direct REST call.
 
 ## Supabase tables

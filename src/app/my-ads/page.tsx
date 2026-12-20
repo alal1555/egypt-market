@@ -339,6 +339,12 @@ function MyAdsPage() {
                 )}
                 <div className="flex gap-2">
                 <Link
+                  href={`/product/${ad.id}`}
+                  className="flex-1 flex items-center justify-center gap-2 bg-orange-50 hover:bg-orange-100 py-2 rounded-xl text-sm font-bold text-[#FF6321] transition"
+                >
+                  {t("myAds.view")}
+                </Link>
+                <Link
                   href={`/my-ads/edit/${ad.id}`}
                   onClick={() => {
                     if (ad.moderation_note_at && isModerationNoteUnread(ad)) {

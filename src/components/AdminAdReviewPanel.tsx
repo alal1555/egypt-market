@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { MapPin, Tag, Hourglass, Phone, Layers, RefreshCw } from "lucide-react";
 import type { AdminContent } from "@/i18n/content/admin.en";
 import { localizedSubCategoryName, formatAttributeValue, getAttributeLabelForKey, localizedAttributeLabel } from "@/i18n/catalog";
-import { cleanAdAttributes } from "@/lib/utils";
+import { cleanAdAttributes, displayAdAttributes } from "@/lib/utils";
 import type { Locale } from "@/i18n/types";
 import { AD_LIVE_DAYS } from "@/constants/adPricing";
 import { isAuctionListing, isAuctionLive, type AuctionAdFields } from "@/constants/auction";
@@ -71,7 +71,7 @@ export default function AdminAdReviewPanel({
     setNoteDraft(ad.moderation_note ?? "");
   }, [ad.id, ad.moderation_note]);
 
-  const attrs = cleanAdAttributes(ad.attributes ?? {});
+  const attrs = displayAdAttributes(cleanAdAttributes(ad.attributes ?? {}));
   const btn =
     "font-bold text-xs px-3 py-1.5 rounded-lg transition shadow-2xs disabled:opacity-50";
 

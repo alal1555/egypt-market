@@ -144,7 +144,7 @@ function NavbarContent() {
           
               <Link href="/post-ad" className="text-sm font-bold text-white bg-[#FF6321] hover:bg-[#e85a1e] transition-colors whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-xl shadow-sm">
                 <PlusCircle size={16} />
-                <span>{t("nav.postAd")}</span>
+                <span>{t("nav.postAdFree")}</span>
               </Link>
               
               <button 
@@ -157,6 +157,10 @@ function NavbarContent() {
             </div>
           ) : (
             <div className="flex items-center gap-3">
+              <Link href="/post-ad" className="text-sm font-bold text-white bg-[#FF6321] hover:bg-[#e85a1e] transition-colors whitespace-nowrap flex items-center gap-1.5 px-4 py-2 rounded-xl shadow-sm">
+                <PlusCircle size={16} />
+                <span>{t("nav.postAdFree")}</span>
+              </Link>
               <Link href="/login" className="text-sm font-bold text-gray-600 hover:text-[#FF6321] px-2 py-1">
                 {t("nav.login")}
               </Link>

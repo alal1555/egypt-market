@@ -72,12 +72,13 @@ function labelClass(variant: CategoryBarVariant): string {
 
 type Props = {
   onSelect: (main: string, sub: string) => void;
+  onSelectMain?: (main: string) => void;
   variant?: CategoryBarVariant;
 };
 
-export default function CategoryBar({ onSelect, variant = "accent" }: Props) {
+export default function CategoryBar({ onSelect, onSelectMain, variant = "accent" }: Props) {
   const [openDropdown, setOpenDropdown] = useState<{slug: string, rect: DOMRect} | null>(null);
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const dropdownWidth = 192;
 
   useEffect(() => {
@@ -138,6 +139,16 @@ export default function CategoryBar({ onSelect, variant = "accent" }: Props) {
             left: `${calculateLeftPosition(openDropdown.rect)}px` 
           }}
         >
+          <button
+            onClick={() => {
+              if (onSelectMain) onSelectMain(openDropdown.slug);
+              else onSelect(openDropdown.slug, "");
+              setOpenDropdown(null);
+            }}
+            className="w-full text-left px-4 py-2 text-xs font-bold text-[#FF6321] hover:bg-orange-50"
+          >
+            {t("search.allInCategory", { category: localizedMainCategoryName(openDropdown.slug, locale) })}
+          </button>
           {CATEGORY_CONFIG.find(c => c.slug === openDropdown.slug)?.subs.map((sub: any) => (
             <button
               key={sub.slug}

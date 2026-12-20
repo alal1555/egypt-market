@@ -38,6 +38,10 @@ import {
 import { mergeAuctionFields } from "@/lib/auction";
 import { formatWalletErrorLocalized } from "@/i18n/walletErrors";
 import { notifyPendingAdsChanged } from "@/hooks/usePendingAdsCount";
+import PhotoPicker, { type PhotoItem, photoFromFile } from "@/components/PhotoPicker";
+import LocationFields from "@/components/LocationFields";
+import { formatListingLocation } from "@/lib/egypt-locations";
+import { clearPostDraft, readDraftPhotos, readPostDraft, writeDraftPhotos, writePostDraft } from "@/lib/post-draft";
 
 export default function PostAdPage() {
   const router = useRouter();
@@ -46,7 +50,11 @@ export default function PostAdPage() {
 
   const [mainCategory, setMainCategory] = useState("");
   const [category, setCategory] = useState("");
-  const [images, setImages] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [governorate, setGovernorate] = useState("");
+  const [city, setCity] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [draftReady, setDraftReady] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [sellerPhone, setSellerPhone] = useState("");
   const [postCheck, setPostCheck] = useState<CanPostResult | null>(null);
@@ -159,14 +167,102 @@ export default function PostAdPage() {
     }
   }, [listingType, userId]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setImages([...images, ...Array.from(e.target.files)]);
-    }
+  useEffect(() => {
+    let active = true;
+    const draft = readPostDraft();
+    queueMicrotask(() => {
+      if (!active || !draft) return;
+      setMainCategory(draft.mainCategory || "");
+      setCategory(draft.category || "");
+      setFormData({
+        title: draft.title || "",
+        price: Number(draft.price) || 0,
+        location: "",
+        description: draft.description || "",
+        attributes: draft.attributes || {},
+      });
+      setGovernorate(draft.governorate || "");
+      setCity(draft.city || "");
+      setNeighborhood(draft.neighborhood || "");
+      setSellerPhone(draft.sellerPhone || "");
+      setListingType(draft.listingType === "auction" ? "auction" : "fixed");
+      setBidIncrement(draft.bidIncrement || DEFAULT_AUCTION_BID_INCREMENT);
+      setReservePrice(draft.reservePrice ?? "");
+      if (draft.auctionDuration) setAuctionDuration(draft.auctionDuration as AuctionDurationHours);
+    });
+    void readDraftPhotos()
+      .then((files) => {
+        if (active && files.length) setPhotos(files.map(photoFromFile));
+      })
+      .finally(() => {
+        if (active) setDraftReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady) return;
+    const draft = {
+      mainCategory,
+      category,
+      title: formData.title,
+      price: String(formData.price || ""),
+      governorate,
+      city,
+      neighborhood,
+      description: formData.description,
+      sellerPhone,
+      listingType,
+      bidIncrement,
+      reservePrice,
+      auctionDuration,
+      attributes: formData.attributes,
+    };
+    const dirty = Boolean(draft.title || draft.category || draft.description || photos.length || governorate);
+    if (!dirty) return;
+    writePostDraft(draft);
+    void writeDraftPhotos(photos.map((photo) => photo.file).filter((file): file is File => Boolean(file)));
+  }, [draftReady, mainCategory, category, formData, governorate, city, neighborhood, sellerPhone, listingType, bidIncrement, reservePrice, auctionDuration, photos]);
+
+  useEffect(() => {
+    const onLeave = (event: BeforeUnloadEvent) => {
+      if (!formData.title && !photos.length && !category) return;
+      event.preventDefault();
+      event.returnValue = t("postAd.discardDraft");
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [formData.title, photos.length, category, t]);
+
+  const goToLogin = (mode: "login" | "signup") => {
+    writePostDraft({
+      mainCategory,
+      category,
+      title: formData.title,
+      price: String(formData.price || ""),
+      governorate,
+      city,
+      neighborhood,
+      description: formData.description,
+      sellerPhone,
+      listingType,
+      bidIncrement,
+      reservePrice,
+      auctionDuration,
+      attributes: formData.attributes,
+    });
+    void writeDraftPhotos(photos.map((photo) => photo.file).filter((file): file is File => Boolean(file)));
+    router.push(`/login?${mode === "signup" ? "mode=signup&" : ""}next=${encodeURIComponent("/post-ad")}`);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!userId) {
+      goToLogin("login");
+      return;
+    }
     setUploading(true);
 
     try {
@@ -188,8 +284,10 @@ export default function PostAdPage() {
         }
       }
 
+      const files = photos.map((photo) => photo.file).filter((file): file is File => Boolean(file));
+      if (files.length === 0) throw new Error(t("postAd.uploadPhotos"));
       const uploadedUrls = await Promise.all(
-        images.map((file, index) => restUploadAdImage(accessToken, uid, file, index)),
+        files.map((file, index) => restUploadAdImage(accessToken, uid, file, index)),
       );
 
       const adPayload = mergeAuctionFields(
@@ -197,10 +295,10 @@ export default function PostAdPage() {
           user_id: uid,
           title: formData.title,
           price: Number(formData.price),
-          location: formData.location,
+          location: formatListingLocation(governorate, city, neighborhood),
           description: formData.description,
           category_slug: category,
-          attributes: cleanAdAttributes(formData.attributes),
+          attributes: cleanAdAttributes({ ...formData.attributes, governorate, city, neighborhood }),
           images: uploadedUrls,
           seller_phone: sellerPhone,
           status: "pending",
@@ -225,6 +323,7 @@ export default function PostAdPage() {
 
       setUploading(false);
       notifyPendingAdsChanged();
+      clearPostDraft();
       router.replace("/my-ads?posted=1");
       return;
     } catch (err: unknown) {
@@ -301,7 +400,7 @@ export default function PostAdPage() {
     );
   };
 
-  const canSubmit = !uploading && !!userId && Boolean(postCheck?.ok);
+  const canSubmit = !uploading && (!userId || Boolean(postCheck?.ok));
 
   return (
     <div className="max-w-3xl mx-auto p-8 bg-white shadow-xl rounded-2xl my-10 border border-gray-100">
@@ -322,7 +421,24 @@ export default function PostAdPage() {
         )}
       </p>
 
-      {renderCreditBanner()}
+      {!userId ? (
+        <div className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950">
+          <p className="font-bold">{t("postAd.guestPrompt")}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => goToLogin("login")} className="rounded-xl bg-[#FF6321] px-4 py-2 font-bold text-white">
+              {t("postAd.guestLogin")}
+            </button>
+            <button type="button" onClick={() => goToLogin("signup")} className="rounded-xl border border-[#FF6321] px-4 py-2 font-bold text-[#FF6321]">
+              {t("postAd.guestSignup")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        renderCreditBanner()
+      )}
+      {draftReady && (formData.title || category) ? (
+        <p className="mb-4 text-center text-xs text-gray-500">{t("postAd.draftSaved")}</p>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="space-y-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 bg-gray-50 rounded-xl">
@@ -385,6 +501,7 @@ export default function PostAdPage() {
           <label className="block text-lg font-semibold text-gray-700">{t("postAd.titleLabel")}</label>
           <input
             type="text"
+            value={formData.title}
             placeholder={t("postAd.titlePlaceholder")}
             className="w-full p-4 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
@@ -394,18 +511,7 @@ export default function PostAdPage() {
 
         <div className="space-y-4">
           <label className="block text-lg font-semibold text-gray-700">{t("postAd.photos")}</label>
-          <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-orange-500 transition cursor-pointer relative bg-gray-50">
-            <input
-              type="file"
-              multiple
-              accept="image/*"
-              onChange={handleFileChange}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            <p className="text-gray-500 font-medium">
-              {images.length > 0 ? t("postAd.imagesSelected", { count: images.length }) : t("postAd.uploadPhotos")}
-            </p>
-          </div>
+          <PhotoPicker photos={photos} onChange={setPhotos} />
         </div>
 
         <div className="space-y-4 p-6 bg-gray-50 rounded-xl border border-gray-100">
@@ -453,9 +559,13 @@ export default function PostAdPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-bold text-gray-700 mb-1">
+            {listingType === "auction" ? t("postAd.startingPricePlaceholder") : t("postAd.priceLabel")}
+          </label>
           <input
             type="number"
+            value={formData.price || ""}
             placeholder={
               listingType === "auction"
                 ? t("postAd.startingPricePlaceholder")
@@ -466,14 +576,18 @@ export default function PostAdPage() {
             required
             min={1}
           />
-          <input
-            type="text"
-            placeholder={t("postAd.locationPlaceholder")}
-            className="w-full p-4 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
-            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-            required
-          />
         </div>
+
+        <LocationFields
+          governorate={governorate}
+          city={city}
+          neighborhood={neighborhood}
+          onChange={(next) => {
+            setGovernorate(next.governorate);
+            setCity(next.city);
+            setNeighborhood(next.neighborhood);
+          }}
+        />
 
         {listingType === "auction" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-6 bg-orange-50/50 rounded-xl border border-orange-100">
@@ -531,12 +645,16 @@ export default function PostAdPage() {
           />
         </div>
 
-        <textarea
-          placeholder={t("postAd.descriptionPlaceholder")}
-          rows={4}
-          className="w-full p-4 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
-          onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-        />
+        <div>
+          <label className="block text-lg font-semibold text-gray-700 mb-2">{t("postAd.descriptionLabel")}</label>
+          <textarea
+            value={formData.description}
+            placeholder={t("postAd.descriptionPlaceholder")}
+            rows={4}
+            className="w-full p-4 border rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
+            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+          />
+        </div>
 
         <button
           type="submit"
@@ -547,7 +665,7 @@ export default function PostAdPage() {
               : "bg-orange-600 hover:bg-orange-700 hover:shadow-lg active:scale-95"
           }`}
         >
-          {uploading ? t("postAd.publishing") : t("postAd.postNow")}
+          {uploading ? t("postAd.publishing") : userId ? t("postAd.postNow") : t("postAd.guestLogin")}
         </button>
       </form>
     </div>
