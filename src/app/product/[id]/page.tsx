@@ -311,30 +311,43 @@ export default function ProductPage() {
           </div>
         </div>
 
-        {relatedAds.length > 0 && (
+        <div className="mt-16 rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+          <h2 className="text-2xl font-bold mb-4">{t("product.safetyTitle")}</h2>
+          <ul className="space-y-2 text-sm text-gray-700 leading-relaxed list-disc ps-5">
+            <li>{t("product.safetyMeet")}</li>
+            <li>{t("product.safetyPay")}</li>
+            <li>{t("product.safetyPlatform")}</li>
+          </ul>
+        </div>
+
+        {ad.status === "active" && (
           <div className="mt-16">
             <h2 className="text-2xl font-bold mb-8">{t("product.relatedItems")}</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-              {relatedAds.map((item) => (
-                <AdCard
-                  key={item.id}
-                  {...item}
-                  price={String(getDisplayPrice(item))}
-                  category={item.category_slug}
-                  imageUrl={item.images?.[0]}
-                  status={item.status}
-                  listing_type={item.listing_type}
-                  auction_current_bid={item.auction_current_bid}
-                  auction_bid_count={item.auction_bid_count}
-                  auction_ends_at={item.auction_ends_at}
-                  auction_status={item.auction_status}
-                  specs={extractSpecs(item.attributes)}
-                  makeName={item.attributes?.make_id ? makesMap[item.attributes.make_id] : undefined}
-                  modelName={item.attributes?.model_id ? modelsMap[item.attributes.model_id] : undefined}
-                  postedDate={item.created_at ? new Date(item.created_at).toLocaleDateString() : undefined}
-                />
-              ))}
-            </div>
+            {relatedAds.length === 0 ? (
+              <p className="text-sm text-gray-500">{t("product.relatedEmpty")}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                {relatedAds.map((item) => (
+                  <AdCard
+                    key={item.id}
+                    {...item}
+                    price={String(getDisplayPrice(item))}
+                    category={item.category_slug}
+                    imageUrl={item.images?.[0]}
+                    status={item.status}
+                    listing_type={item.listing_type}
+                    auction_current_bid={item.auction_current_bid}
+                    auction_bid_count={item.auction_bid_count}
+                    auction_ends_at={item.auction_ends_at}
+                    auction_status={item.auction_status}
+                    specs={extractSpecs(item.attributes)}
+                    makeName={item.attributes?.make_id ? makesMap[item.attributes.make_id] : undefined}
+                    modelName={item.attributes?.model_id ? modelsMap[item.attributes.model_id] : undefined}
+                    postedDate={item.created_at ? new Date(item.created_at).toLocaleDateString() : undefined}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
