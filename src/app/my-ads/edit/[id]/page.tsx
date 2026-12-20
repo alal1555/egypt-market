@@ -8,6 +8,9 @@ import DynamicAttributes from "@/components/DynamicAttributes";
 import { cleanAdAttributes } from "@/lib/utils";
 import { notifyAdminPendingAd } from "@/lib/notify-pending-ad";
 import { readStoredAccessToken } from "@/lib/auth-client";
+import { fetchSellerPhone } from "@/lib/seller-phone";
+import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
+import MyAdModerationNote from "@/components/MyAdModerationNote";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 interface EditAdProps {
@@ -37,6 +40,12 @@ export default function EditAdPage({ params }: EditAdProps) {
   const [loadingMakes, setLoadingMakes] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [adStatus, setAdStatus] = useState<string | null>(null);
+  const [moderationNote, setModerationNote] = useState<{
+    id: string;
+    moderation_note?: string | null;
+    moderation_note_at?: string | null;
+  } | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function init() {
@@ -51,7 +60,7 @@ export default function EditAdPage({ params }: EditAdProps) {
 
       const { data, error } = await supabase
         .from("ads")
-        .select("*")
+        .select(`${PUBLIC_AD_SELECT},moderation_note,moderation_note_at`)
         .eq("id", id)
         .single();
 
@@ -68,10 +77,15 @@ export default function EditAdPage({ params }: EditAdProps) {
         description: data.description || "",
         category_slug: data.category_slug,
         attributes: data.attributes || {},
-        seller_phone: data.seller_phone || "",
+        seller_phone: (await fetchSellerPhone(id)) || "",
       });
       setExistingImages(data.images || []);
       setAdStatus(data.status);
+      setModerationNote({
+        id,
+        moderation_note: data.moderation_note,
+        moderation_note_at: data.moderation_note_at,
+      });
       setLoading(false);
     }
     init();
@@ -118,10 +132,9 @@ export default function EditAdPage({ params }: EditAdProps) {
       const accessToken = session?.access_token ?? readStoredAccessToken();
       if (accessToken) notifyAdminPendingAd(accessToken, id);
 
-      alert(
-        adStatus === "active" ? t("editAd.savedActive") : t("editAd.savedPending"),
-      );
-      router.push("/my-ads");
+      const message = adStatus === "active" ? t("editAd.savedActive") : t("editAd.savedPending");
+      setSavedMessage(message);
+      router.push(`/my-ads?updated=1`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("postAd.somethingWrong");
       alert(t("editAd.updateFailed") + message);
@@ -135,6 +148,16 @@ export default function EditAdPage({ params }: EditAdProps) {
   return (
     <div className="max-w-2xl mx-auto my-10 p-8 bg-white rounded-2xl border shadow-sm">
       <h1 className="text-3xl font-bold mb-4">{t("editAd.title")}</h1>
+      {savedMessage ? (
+        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {savedMessage}
+        </p>
+      ) : null}
+      {moderationNote?.moderation_note?.trim() && moderationNote.moderation_note_at ? (
+        <div className="mb-6">
+          <MyAdModerationNote ad={moderationNote} />
+        </div>
+      ) : null}
       {adStatus === "active" && (
         <p className="mb-8 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           {t("editAd.pendingWarning")}

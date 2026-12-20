@@ -1,6 +1,7 @@
 /** Public home feed — direct REST to avoid supabase-js auth lock on cold start. */
 
 import { normalizeSupabaseProjectUrl } from "@/lib/supabase-url";
+import { PUBLIC_AD_SELECT_REST } from "@/lib/public-ads";
 
 const supabaseUrl = normalizeSupabaseProjectUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -56,7 +57,7 @@ export async function fetchHomeFeed(options: {
 
   const adsUrl =
     `${supabaseUrl}/rest/v1/ads` +
-    `?select=*&status=eq.active&order=created_at.desc&limit=${limit}`;
+    `?select=${PUBLIC_AD_SELECT_REST}&status=eq.active&marked_sold_at=is.null&order=created_at.desc&limit=${limit}`;
 
   const [adsRes, makesRes, modelsRes] = await Promise.all([
     fetch(adsUrl, {

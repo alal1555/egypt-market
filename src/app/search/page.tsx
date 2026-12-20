@@ -10,6 +10,7 @@ import { CATEGORY_CONFIG, getAttributesBySlug, getCategoryGroups } from "@/const
 import { extractSpecs } from "@/lib/utils";
 import { getDisplayPrice } from "@/constants/auction";
 import { restCloseExpiredAuctions } from "@/lib/auction";
+import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
 interface Ad {
@@ -106,7 +107,7 @@ function SearchResults() {
     async function executeSearch() {
       await restCloseExpiredAuctions();
 
-      let q = supabase.from("ads").select("*").eq("status", "active");
+      let q = supabase.from("ads").select(PUBLIC_AD_SELECT).eq("status", "active").is("marked_sold_at", null);
 
       if (listingsMode === "auction") {
         q = q.eq("listing_type", "auction");

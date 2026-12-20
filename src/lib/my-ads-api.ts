@@ -46,10 +46,22 @@ export async function restFetchMyAds(accessToken: string, userId: string): Promi
     `&user_id=eq.${encodeURIComponent(userId)}` +
     `&order=created_at.desc`;
 
-  const res = await fetch(url, {
+  let res = await fetch(url, {
     headers: authHeaders(accessToken),
     signal: AbortSignal.timeout(15_000),
   });
+
+  if (!res.ok) {
+    const withoutPhone =
+      `${supabaseUrl}/rest/v1/ads` +
+      `?select=${MY_ADS_SELECT.replace(",seller_phone", "")}` +
+      `&user_id=eq.${encodeURIComponent(userId)}` +
+      `&order=created_at.desc`;
+    res = await fetch(withoutPhone, {
+      headers: authHeaders(accessToken),
+      signal: AbortSignal.timeout(15_000),
+    });
+  }
 
   if (!res.ok) return [];
   return (await res.json()) as MyAdRow[];

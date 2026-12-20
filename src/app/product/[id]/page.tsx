@@ -3,14 +3,16 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { Phone, MessageCircle, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
+import SellerContact from "@/components/SellerContact";
+import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
 import AdViewCount from "@/components/AdViewCount";
 import { recordAdView } from "@/lib/ad-views";
 import AdCard from "@/components/AdCard";
 import AuctionPanel from "@/components/AuctionPanel";
 import ShareAdMenu from "@/components/ShareAdMenu";
 import SoldStampOverlay from "@/components/SoldStampOverlay";
-import { extractSpecs, formatPhoneForLink, cleanAdAttributes } from "@/lib/utils";
+import { extractSpecs, cleanAdAttributes } from "@/lib/utils";
 import { useTranslation } from "@/i18n/LocaleProvider";
 import {
   formatAttributeValue,
@@ -46,7 +48,7 @@ export default function ProductPage() {
       await restCloseExpiredAuctions();
 
       const [adRes, makesRes, modelsRes] = await Promise.all([
-        supabase.from("ads").select("*").eq("id", params.id).eq("status", "active").single(),
+        supabase.from("ads").select(PUBLIC_AD_SELECT).eq("id", params.id).eq("status", "active").single(),
         supabase.from("makes").select("id, name"),
         supabase.from("models").select("id, name"),
       ]);
@@ -60,9 +62,10 @@ export default function ProductPage() {
 
         const { data: relatedData } = await supabase
           .from("ads")
-          .select("*")
+          .select(PUBLIC_AD_SELECT)
           .eq("category_slug", adRes.data.category_slug)
           .eq("status", "active")
+          .is("marked_sold_at", null)
           .not("id", "eq", adRes.data.id)
           .limit(4);
 
@@ -82,6 +85,9 @@ export default function ProductPage() {
   }, [ad?.id, patchAd]);
 
   useEffect(() => {
+    void supabase.auth.getSession().then(({ data }) => {
+      setUserId(data.session?.user?.id ?? null);
+    });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       setUserId(session?.user?.id ?? null);
     });
@@ -98,7 +104,6 @@ export default function ProductPage() {
     return { label, val };
   };
 
-  const phoneLink = ad.seller_phone ? formatPhoneForLink(ad.seller_phone) : null;
   const auction = isAuctionListing(ad);
   const displayPrice = getDisplayPrice(ad);
   const isSeller = userId === ad.user_id;
@@ -113,7 +118,7 @@ export default function ProductPage() {
             ? ("winner" as const)
             : ("inquire" as const)
           : null;
-  const showContact = Boolean(phoneLink && (!auction || auctionContactMode));
+  const showContact = Boolean(!auction || auctionContactMode);
   const isMarkedSold = Boolean(ad.marked_sold_at);
 
   const handleToggleSold = async () => {
@@ -221,26 +226,7 @@ export default function ProductPage() {
                           : t("myAds.markSold")}
                     </button>
                   ) : null}
-                  {phoneLink ? (
-                    <>
-                      <a
-                        href={`tel:+${phoneLink}`}
-                        className="w-full flex items-center justify-center gap-3 bg-[#FF6321] py-4 rounded-2xl font-bold text-white hover:bg-[#e85a1e]"
-                      >
-                        <Phone size={20} /> {t("product.callSeller")}
-                      </a>
-                      <a
-                        href={`https://wa.me/${phoneLink}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full flex items-center justify-center gap-3 border-2 border-[#FF6321] py-4 rounded-2xl font-bold text-[#FF6321] hover:bg-orange-50"
-                      >
-                        <MessageCircle size={20} /> {t("product.whatsapp")}
-                      </a>
-                    </>
-                  ) : (
-                    <p className="text-center text-sm text-gray-500 py-4">{t("product.noPhone")}</p>
-                  )}
+                  <SellerContact adId={ad.id} loggedIn={Boolean(userId)} sold={isMarkedSold} />
                 </div>
               </div>
             )}
@@ -259,7 +245,7 @@ export default function ProductPage() {
                   </span>
                   <AdViewCount count={ad.view_count} iconSize={16} className="text-gray-600 font-semibold" />
                 </div>
-                {showContact && phoneLink && (
+                {showContact && (
                   <div className="space-y-3 border-t pt-4">
                     {auctionContactMode === "negotiate" && (
                       <p className="text-sm text-gray-600 bg-amber-50 rounded-xl p-3 leading-relaxed">
@@ -271,26 +257,20 @@ export default function ProductPage() {
                         {t("product.soldInquireHint")}
                       </p>
                     )}
-                    <a
-                      href={`tel:+${phoneLink}`}
-                      className="w-full flex items-center justify-center gap-3 bg-[#FF6321] py-3 rounded-2xl font-bold text-white hover:bg-[#e85a1e]"
-                    >
-                      <Phone size={18} />{" "}
-                      {auctionContactMode === "negotiate"
-                        ? t("product.contactToNegotiate")
-                        : t("product.callSeller")}
-                    </a>
-                    <a
-                      href={`https://wa.me/${phoneLink}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full flex items-center justify-center gap-3 border-2 border-[#FF6321] py-3 rounded-2xl font-bold text-[#FF6321] hover:bg-orange-50"
-                    >
-                      <MessageCircle size={18} />{" "}
-                      {auctionContactMode === "negotiate"
-                        ? t("product.whatsappNegotiate")
-                        : t("product.whatsapp")}
-                    </a>
+                    <SellerContact
+                      adId={ad.id}
+                      loggedIn={Boolean(userId)}
+                      callLabel={
+                        auctionContactMode === "negotiate"
+                          ? t("product.contactToNegotiate")
+                          : t("product.callSeller")
+                      }
+                      whatsappLabel={
+                        auctionContactMode === "negotiate"
+                          ? t("product.whatsappNegotiate")
+                          : t("product.whatsapp")
+                      }
+                    />
                   </div>
                 )}
               </div>

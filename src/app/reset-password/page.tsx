@@ -37,6 +37,8 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
   const accessTokenRef = useRef<string | null>(null);
   const initStartedRef = useRef(false);
 
@@ -70,33 +72,33 @@ export default function ResetPasswordPage() {
     e.preventDefault();
 
     if (password.length < 6) {
-      alert(t("resetPassword.passwordMin"));
+      setFormError(t("resetPassword.passwordMin"));
       return;
     }
 
     if (password !== confirmPassword) {
-      alert(t("resetPassword.passwordMismatch"));
+      setFormError(t("resetPassword.passwordMismatch"));
       return;
     }
 
     const token = accessTokenRef.current;
     if (!token) {
-      alert(t("resetPassword.sessionExpired"));
+      setFormError(t("resetPassword.sessionExpired"));
       return;
     }
 
     setLoading(true);
+    setFormError(null);
 
     try {
-      await updatePasswordWithToken(token, password);
+      await withTimeout(updatePasswordWithToken(token, password), 15_000, t("resetPassword.updateFailed"));
+      setDone(true);
       await signOutSafely();
-      alert(t("resetPassword.updated"));
-      router.push("/login");
+      router.push("/login?reset=1");
       router.refresh();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : t("resetPassword.updateFailed");
-      alert(message);
-    } finally {
+      setFormError(message);
       setLoading(false);
     }
   };
@@ -109,6 +111,19 @@ export default function ResetPasswordPage() {
           <p className="text-sm text-gray-600">{error}</p>
           <Link href="/forgot-password" className="inline-block text-sm font-bold text-[#FF6321] hover:underline">
             {t("resetPassword.requestNew")}
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (done) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+        <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100 text-center space-y-4">
+          <h1 className="text-2xl font-black">{t("resetPassword.updated")}</h1>
+          <Link href="/login?reset=1" className="inline-block text-sm font-bold text-[#FF6321] hover:underline">
+            {t("forgotPassword.backToLogin")}
           </Link>
         </div>
       </main>
@@ -128,6 +143,12 @@ export default function ResetPasswordPage() {
       <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
         <h1 className="text-2xl font-black text-center mb-2">{t("resetPassword.title")}</h1>
         <p className="text-sm text-gray-500 text-center mb-6">{t("resetPassword.subtitle")}</p>
+
+        {formError ? (
+          <div className="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-900">
+            <p>{formError}</p>
+          </div>
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

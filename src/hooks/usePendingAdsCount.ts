@@ -34,7 +34,7 @@ function subscribeStore(listener: Listener) {
 async function refreshPendingCount() {
   const { count, error } = await supabase
     .from("ads")
-    .select("*", { count: "exact", head: true })
+    .select("id", { count: "exact", head: true })
     .eq("status", "pending");
 
   if (!error && count != null && count !== pendingCount) {
