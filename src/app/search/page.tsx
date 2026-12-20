@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, Suspense, useMemo } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import AdCard from "@/components/AdCard";
 import SearchFilters from "@/components/SearchFilters";
@@ -12,6 +12,7 @@ import { getDisplayPrice } from "@/constants/auction";
 import { restCloseExpiredAuctions } from "@/lib/auction";
 import { PUBLIC_AD_SELECT } from "@/lib/public-ads";
 import { expandSearchTerms, matchingCategorySlugs, textMatchesQuery } from "@/lib/search-query";
+import { navigateSearchQuery } from "@/lib/search-navigation";
 import { EGYPT_GOVERNORATES, findGovernorate, locationSearchTerms, placeLabel } from "@/lib/egypt-locations";
 import { useTranslation } from "@/i18n/LocaleProvider";
 
@@ -64,7 +65,6 @@ function locationFilter(governorate: string, city: string) {
 
 function SearchResults() {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const query = searchParams.get("q") || "";
   const mainCatFilter = searchParams.get("main_cat") || "";
@@ -143,14 +143,15 @@ function SearchResults() {
     Object.entries(updatedParams).forEach(([key, value]) => {
       value === null || value === "" ? params.delete(key) : params.set(key, value);
     });
-    router.push(`/search?${params.toString()}`, { scroll: false });
+    const qs = params.toString();
+    navigateSearchQuery(qs ? `/search?${qs}` : "/search");
   };
 
   const clearFiltersKeepListingMode = () => {
     const params = new URLSearchParams();
     if (listingsMode === "auction") params.set("listings", "auction");
     const qs = params.toString();
-    router.push(qs ? `/search?${qs}` : "/search", { scroll: false });
+    navigateSearchQuery(qs ? `/search?${qs}` : "/search");
   };
 
   useEffect(() => {
@@ -306,9 +307,11 @@ function SearchResults() {
 
       <div className="flex gap-8 items-start">
         {/* Desktop sidebar filters */}
-        <aside className="hidden md:block w-[260px] shrink-0 bg-white p-6 rounded-2xl border shadow-sm h-fit sticky top-24">
-          <SearchFilters {...filterProps} showCategories={false} showAttributes />
-        </aside>
+        {subCategoryAttributes.length > 0 ? (
+          <aside className="hidden md:block w-[260px] shrink-0 bg-white p-6 rounded-2xl border shadow-sm h-fit sticky top-24">
+            <SearchFilters {...filterProps} showCategories={false} showAttributes />
+          </aside>
+        ) : null}
 
         <main className="flex-1 min-w-0">
           {/* Mobile listing type toggle */}

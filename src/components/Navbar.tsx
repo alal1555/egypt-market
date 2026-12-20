@@ -11,6 +11,7 @@ import AdminPendingBadge from "@/components/AdminPendingBadge";
 import { usePendingAdsCount } from "@/hooks/usePendingAdsCount";
 import { useUnreadModerationNotesCount } from "@/hooks/useUnreadModerationNotesCount";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import { navigateSearchQuery } from "@/lib/search-navigation";
 
 function NavbarContent() {
   const [textInput, setTextInput] = useState(""); 
@@ -35,13 +36,12 @@ function NavbarContent() {
     router.refresh();
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!textInput.trim()) {
-      router.push("/search");
-    } else {
-      router.push(`/search?q=${encodeURIComponent(textInput.trim())}`);
-    }
+    const submitted = String(new FormData(e.currentTarget).get("q") || textInput).trim();
+    const href = submitted ? `/search?q=${encodeURIComponent(submitted)}` : "/search";
+    if (pathname === "/search") navigateSearchQuery(href);
+    else router.push(href);
   };
 
   return (
@@ -70,6 +70,7 @@ function NavbarContent() {
         <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xs relative items-center hidden md:flex">
           <input
             type="text"
+            name="q"
             placeholder={t("nav.searchPlaceholder")}
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
@@ -233,6 +234,7 @@ function NavbarContent() {
         <div className="relative">
           <input
             type="search"
+            name="q"
             placeholder={t("nav.searchPlaceholderMobile")}
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}

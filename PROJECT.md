@@ -73,8 +73,8 @@ No API routes except **wallet top-up** (`/api/wallet/top-up/*` for Paymob). Sche
 | Route | Purpose |
 |-------|---------|
 | `/` | Home feed — all active ads; category bar navigates to search |
-| `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`, `?sort=`, `?min_price=`, `?max_price=`, `?governorate=`, `?city=`). Keyword search expands English/Arabic synonyms and normalizes ى/ي and ة/ه. Main-category filter matches every sub-category in that group. |
-| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact. The owner can open a pending listing and see a Pending review preview. |
+| `/search` | Search + category/attribute filters (`?q=`, `?main_cat=`, `?sub_cat=`, `?sort=`, `?min_price=`, `?max_price=`, `?governorate=`, `?city=`). Keyword search expands English/Arabic synonyms and normalizes ى/ي and ة/ه. Main-category filter matches every sub-category in that group. Re-search and filter changes update the query string even when the page was opened with existing params. |
+| `/product/[id]` | Ad detail; phone masked until login and Show number; sold listings hide contact. The owner can open a pending listing and see a Pending review preview. Live listings show safety tips and related listings, with an empty state when none match. |
 | `/post-ad` | Create listing (status → `pending`). Insert returns `select=id` only, because `seller_phone` is not publicly selectable. Guests can fill the form; login/signup returns them to `/post-ad` with the draft restored. Location is governorate + city, stored in `attributes` and composed into `location`. |
 | `/my-ads` | User's listings |
 | `/my-ads/edit/[id]` | Edit listing. Price and description changes on a live ad stay live; other edits reset status to `pending`. |

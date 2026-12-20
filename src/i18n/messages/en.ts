@@ -180,6 +180,11 @@ export const en = {
     phoneRevealFailed: "Could not show the number. Try again.",
     soldNoContact: "Sold — the seller is no longer taking calls for this listing.",
     relatedItems: "Related Items",
+    relatedEmpty: "No related listings right now.",
+    safetyTitle: "Safety tips",
+    safetyMeet: "Meet in a public place and inspect the item before you pay.",
+    safetyPay: "Do not send money or a deposit before you have seen the item.",
+    safetyPlatform: "Yaddii does not handle payments between buyers and sellers.",
   },
   legal: {
     backHome: "← Back to home",
