@@ -66,6 +66,7 @@ function HomeContent({ initial }: { initial: HomeFeedData | null }) {
         setModelsMap(data.modelsMap);
       } catch (err: unknown) {
         if (loadId !== loadIdRef.current) return;
+        if (hasAdsRef.current) return;
         if (controller.signal.aborted) {
           setFetchError(t("home.requestTimedOut"));
           return;
@@ -185,7 +186,7 @@ function HomeContent({ initial }: { initial: HomeFeedData | null }) {
           </>
         ) : null}
 
-        {!loading && fetchError && (
+        {!loading && fetchError && ads.length === 0 && (
           <div className="text-center py-16 text-gray-500">
             <p className="mb-4">{t("home.loadError")}</p>
             <button
