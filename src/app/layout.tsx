@@ -46,9 +46,6 @@ export const metadata: Metadata = {
     "property for rent Egypt",
     "buy sell Egypt",
   ],
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "en_EG",
