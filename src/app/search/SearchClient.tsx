@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense, useMemo } from "react";
+import { useEffect, useState, Suspense, useMemo, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import AdCard from "@/components/AdCard";
@@ -80,6 +80,8 @@ function SearchResults({ initialAds }: { initialAds: HomeAd[] | null }) {
 
   const [ads, setAds] = useState<Ad[]>((initialAds as Ad[] | null) ?? []);
   const [loadedKey, setLoadedKey] = useState<string | null>(initialAds ? "__initial__" : null);
+  const initialSearchKeyRef = useRef<string | null>(null);
+  const keptInitialAdsRef = useRef((initialAds?.length ?? 0) > 0);
   const [allMakes, setAllMakes] = useState<{ id: number; name: string }[]>([]);
   const [allModels, setAllModels] = useState<{ id: number; name: string; make_id: number }[]>([]);
   const [makesMap, setMakesMap] = useState<Record<number, string>>({});
@@ -138,6 +140,7 @@ function SearchResults({ initialAds }: { initialAds: HomeAd[] | null }) {
   }, [mainCatFilter, subCatFilter, query, activeAttrs, minPrice, maxPrice, governorate, city, sort]);
 
   const searchKey = `${query}|${mainCatFilter}|${subCatFilter}|${listingsMode}|${sort}|${minPrice}|${maxPrice}|${governorate}|${city}|${JSON.stringify(activeAttrs)}`;
+  if (initialSearchKeyRef.current === null) initialSearchKeyRef.current = searchKey;
   const loading = loadedKey !== searchKey && loadedKey !== "__initial__";
 
   const updateURL = (updatedParams: Record<string, string | null>) => {
@@ -226,15 +229,23 @@ function SearchResults({ initialAds }: { initialAds: HomeAd[] | null }) {
 
       const { data, error } = await ordered;
       if (cancelled) return;
-      if (error) console.error("Search Error:", error);
-      setAds(error ? [] : data || []);
+      if (error) {
+        console.error("Search Error:", error);
+        const keepInitial = keptInitialAdsRef.current && initialSearchKeyRef.current === searchKey;
+        if (!keepInitial) setAds([]);
+        setLoadedKey(searchKey);
+        return;
+      }
+      keptInitialAdsRef.current = false;
+      setAds(data || []);
       setLoadedKey(searchKey);
     }
 
     executeSearch().catch((error) => {
       console.error("Search Error:", error);
       if (!cancelled) {
-        setAds([]);
+        const keepInitial = keptInitialAdsRef.current && initialSearchKeyRef.current === searchKey;
+        if (!keepInitial) setAds([]);
         setLoadedKey(searchKey);
       }
     });
